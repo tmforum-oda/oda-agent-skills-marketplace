@@ -206,7 +206,7 @@ SKILL_EXAMPLES = {
 PLUGINS = {
     "consumer": {
         "name": "tm-forum-oda-consumer",
-        "version": "1.1.1",
+        "version": "1.1.2",
         "description": "TM Forum ODA use cases, components, and Open APIs as a provenance-tracked knowledge base, queryable via Agent Skills -- for building a product against ODA.",
         "author": {"name": "Lester Thomas"},
         "skills": CONSUMER_SKILLS | SHARED_SKILLS,

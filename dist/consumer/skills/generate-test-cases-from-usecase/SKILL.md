@@ -119,8 +119,10 @@ matrix-only per `matrix-discrepancies.md`").
 For each resolved API id + version, read the cached schema:
 
 ```
-${CLAUDE_PLUGIN_ROOT}/knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.json
+${CLAUDE_PLUGIN_ROOT}/knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.{json,yaml}
 ```
+
+Take the file from the `path` field of that API's row in `${CLAUDE_PLUGIN_ROOT}/knowledge/index/apis.json` rather than building the name yourself: most cached schemas are `.json`, but the few TM Forum publishes only as YAML (e.g. `TMF685`/`TMF760` v5.0.0) are cached unmodified as `.yaml`. Parse the file as the format its extension says.
 
 It's a Swagger/OpenAPI document — `paths` gives real resource paths
 (`/individual`, `/individual/{id}`) and each operation's real

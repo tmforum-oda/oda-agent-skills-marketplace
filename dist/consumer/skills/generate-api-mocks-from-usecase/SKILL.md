@@ -23,9 +23,11 @@ fabricate a plausible-looking schema for it.
 ## Step 2 — Use the cached schema for shape, real samples for content
 
 ```
-${CLAUDE_PLUGIN_ROOT}/knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.json       -- the OpenAPI/Swagger schema
-${CLAUDE_PLUGIN_ROOT}/knowledge/apis/{TMFxxx}/samples/                        -- real example payloads, if fetched
+${CLAUDE_PLUGIN_ROOT}/knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.{json,yaml}  -- the OpenAPI/Swagger schema
+${CLAUDE_PLUGIN_ROOT}/knowledge/apis/{TMFxxx}/samples/                          -- real example payloads, if fetched
 ```
+
+Take the file from the `path` field of that API's row in `${CLAUDE_PLUGIN_ROOT}/knowledge/index/apis.json` rather than building the name yourself: most cached schemas are `.json`, but the few TM Forum publishes only as YAML (e.g. `TMF685`/`TMF760` v5.0.0) are cached unmodified as `.yaml`. Parse the file as the format its extension says.
 
 Not every API has a `samples/` directory — it's optional, best-effort
 enrichment (fetched from a separate, private TM Forum GitHub org repo),

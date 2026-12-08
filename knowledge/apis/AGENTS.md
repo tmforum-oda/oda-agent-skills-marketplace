@@ -6,6 +6,7 @@ API id:
 ```
 knowledge/apis/{TMFxxx}/
 ├── {TMFxxx}_v{version}.json        the OpenAPI/Swagger schema, unmodified
+│     or {TMFxxx}_v{version}.yaml   (.yaml when it is published only as YAML)
 ├── {TMFxxx}_v{version}.meta.json   envelope for that version
 └── samples/                        example request/response payloads (optional, best-effort)
 ```
@@ -23,11 +24,17 @@ knowledge/apis/{TMFxxx}/
    errored) when unavailable — an API folder with no `samples/` is not a
    bug, and don't fabricate example payloads to fill the gap; read the
    schema's own request/response definitions instead.
-3. **`{TMFxxx}.json` is the schema exactly as published** — don't
+3. **Don't assume the extension: take `path` from `knowledge/index/apis.json`.**
+   Most schemas are JSON, but a few are published upstream only as
+   `*.oas.yaml` (`TMF685` and `TMF760` v5.0.0 at the time of writing) and
+   are cached as `.yaml`, so parse each file as the format its extension
+   says. `tools/validate_envelope.py` fails if a file's content and
+   extension disagree.
+4. **The schema file is the schema exactly as published** — don't
    "correct" or reformat it. If something in it looks wrong, that's
    either a real upstream issue (report it, don't silently patch the
    cache) or a misreading of the OpenAPI spec on your part.
-4. **A `TMFCxxx` (has the `C`) is a Component id, never an API id** — a
+5. **A `TMFCxxx` (has the `C`) is a Component id, never an API id** — a
    Component's own `component.yaml` *references* API ids like these by
    number (`TMF632`, never `TMFC632`); don't confuse the two when
    resolving a reference found in prose.

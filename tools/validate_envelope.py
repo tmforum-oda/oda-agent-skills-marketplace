@@ -1,4 +1,5 @@
-"""Reads: every artefact under knowledge/** (frontmatter and *.meta.json).
+"""Reads: every artefact under knowledge/** (frontmatter and *.meta.json), and
+every API schema under knowledge/apis/*/ (parsed, to check its extension).
 Writes: nothing -- exit code and stdout only.
 Track: shared -- gating check run at the end of both refresh tracks (and
 as the last step of build_index.py).
@@ -18,6 +19,13 @@ before tools/add_usecase_metadata.py has run. Pass --strict for the check
 build_index.py should actually use, where a remaining TODO is a real failure: by
 indexing time every artefact's metadata should be complete.
 
+Also checks every API schema file (knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.json
+or .yaml) parses as the format its extension names, and that no (id, version)
+has both -- tools/fetch_api.py names each file by its content, and a YAML
+source saved as .json once went unnoticed until a consumer's JSON parser
+rejected it (issue #11). A .yaml file that is actually JSON is a failure too:
+YAML would accept it, but its name would still be wrong.
+
 Usage:
     python validate_envelope.py [--strict] [knowledge_dir]
 """
@@ -27,6 +35,7 @@ import os
 import sys
 
 import _yaml_lite as yaml_lite
+import yaml
 
 REQUIRED = ("id", "type", "name", "version", "status")
 
@@ -50,6 +59,37 @@ def check(path, data):
         elif data[key] in (None, "", "TODO"):
             problems.append(("TODO" if data[key] == "TODO" else "EMPTY", key))
     return problems
+
+
+def api_schema_problems(root):
+    """(path, message) for every API schema file whose content doesn't match
+    its extension, or whose (id, version) is stored under both extensions."""
+    problems = []
+    checked = 0
+    for meta in sorted(glob.glob(os.path.join(root, "apis", "*", "*.meta.json"))):
+        stem = meta[: -len(".meta.json")]
+        present = [stem + ext for ext in (".json", ".yaml") if os.path.exists(stem + ext)]
+        if len(present) > 1:
+            problems.append((stem, "stored as both .json and .yaml"))
+        for path in present:
+            checked += 1
+            with open(path, encoding="utf-8-sig") as f:
+                text = f.read()
+            try:
+                json.loads(text)
+                is_json = True
+            except ValueError:
+                is_json = False
+            if path.endswith(".json") and not is_json:
+                problems.append((path, "has a .json extension but is not valid JSON (YAML source? see tools/fetch_api.py)"))
+            elif path.endswith(".yaml") and is_json:
+                problems.append((path, "has a .yaml extension but is JSON -- should be .json"))
+            elif path.endswith(".yaml"):
+                try:
+                    yaml.safe_load(text)
+                except yaml.YAMLError as e:
+                    problems.append((path, f"has a .yaml extension but is not valid YAML: {e}"))
+    return checked, problems
 
 
 def main():
@@ -98,7 +138,15 @@ def main():
                 print(f"FAIL {path}: {key} is {kind.lower()}")
                 hard_failures += 1
 
-    print(f"\n{len(paths)} artefact(s) checked, {hard_failures} failure(s), {todo_count} TODO stub(s)")
+    schema_count, schema_problems = api_schema_problems(root)
+    for path, message in schema_problems:
+        print(f"FAIL {path}: {message}")
+    hard_failures += len(schema_problems)
+
+    print(
+        f"\n{len(paths)} artefact(s) and {schema_count} API schema file(s) checked, "
+        f"{hard_failures} failure(s), {todo_count} TODO stub(s)"
+    )
     sys.exit(1 if hard_failures else 0)
 
 

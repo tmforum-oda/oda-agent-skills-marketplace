@@ -56,8 +56,10 @@ that already exists.
 ## Step 3 — For an API extension, ground it in the real cached schema
 
 ```
-knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.json
+knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.{json,yaml}
 ```
+
+Take the file from the `path` field of that API's row in `knowledge/index/apis.json` rather than building the name yourself: most cached schemas are `.json`, but the few TM Forum publishes only as YAML (e.g. `TMF685`/`TMF760` v5.0.0) are cached unmodified as `.yaml`. Parse the file as the format its extension says.
 
 Read the existing `paths`/`definitions` before proposing a new field or
 endpoint — match the schema's existing naming conventions (property

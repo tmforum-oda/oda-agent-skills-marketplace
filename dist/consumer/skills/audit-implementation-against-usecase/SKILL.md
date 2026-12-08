@@ -71,8 +71,9 @@ carries `id` and `name` (the generation, like "v4", is at most embedded
 loosely in the `name` string, e.g. `"Party Management v4"` — there's no
 structured version field to read), so look the id up in
 `${CLAUDE_PLUGIN_ROOT}/knowledge/index/apis.json` to get its real cached `version`/`path`
-(`${CLAUDE_PLUGIN_ROOT}/knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.json`) rather than guessing
-the filename. A call to an operation or path that isn't in the cached
+(`${CLAUDE_PLUGIN_ROOT}/knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.json`, or `.yaml` for the few schemas TM Forum
+publishes only as YAML) rather than guessing the filename, and parse it
+as the format its extension says. A call to an operation or path that isn't in the cached
 schema is itself a finding — either the implementation is calling
 something invalid, or it's using a newer/older API version than what's
 cached here (check `${CLAUDE_PLUGIN_ROOT}/knowledge/index/apis.json` for other cached versions

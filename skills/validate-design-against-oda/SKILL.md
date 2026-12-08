@@ -27,8 +27,10 @@ against an id the design merely implies, validate against the real one.
 
 ```
 knowledge/components/{TMFCxxx}/component.yaml
-knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.json
+knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.{json,yaml}
 ```
+
+For an API, take the file from the `path` field of that API's row in `knowledge/index/apis.json` rather than building the name yourself: most cached schemas are `.json`, but the few TM Forum publishes only as YAML (e.g. `TMF685`/`TMF760` v5.0.0) are cached unmodified as `.yaml`. Parse the file as the format its extension says.
 
 For a component, check `componentMetadata.status` — a design extending a
 `not_yet_specified` component has nothing real to extend yet; flag that

@@ -124,7 +124,7 @@ Within `knowledge/`:
 ```
 knowledge/use-cases/{TMFSxxx}/{TMFSxxx}.md   one Markdown file per use case, YAML frontmatter + body
 knowledge/components/{TMFCxxx}/               component.yaml + component.meta.json + {TMFCxxx}.md (narrative, from the PDF spec -- 25 of 31 components have one, spec-components.md §3.1/§6)
-knowledge/apis/{TMFxxx}/                      {TMFxxx}_v{version}.json + .meta.json (multiple versions coexist)
+knowledge/apis/{TMFxxx}/                      {TMFxxx}_v{version}.json (or .yaml, as published) + .meta.json (multiple versions coexist)
 knowledge/index/                              the ID registry -- see below
 ```
 

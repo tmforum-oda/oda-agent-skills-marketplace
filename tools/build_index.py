@@ -93,12 +93,28 @@ def load_use_cases():
     return sorted(rows, key=lambda r: r["id"])
 
 
+# An API schema is stored unmodified, so its extension follows its content:
+# .json for most, .yaml for the few published upstream only as *.oas.yaml
+# (tools/fetch_api.py, issue #11). A component is always component.yaml.
+CONTENT_EXTENSIONS = {"components": (".yaml",), "apis": (".json", ".yaml")}
+
+
+def content_path_for(meta_path, subdir):
+    """The content file next to a .meta.json sidecar, whichever extension it
+    actually has, or None if there isn't one (e.g. status fetch_failed)."""
+    stem = meta_path[: -len(".meta.json")]
+    for ext in CONTENT_EXTENSIONS[subdir]:
+        if os.path.exists(stem + ext):
+            return stem + ext
+    return None
+
+
 def load_meta_rows(subdir):
     rows = []
     for path in sorted(glob.glob(os.path.join(KNOWLEDGE_DIR, subdir, "*", "*.meta.json"))):
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-        content_path = path[: -len(".meta.json")] + (".yaml" if subdir == "components" else ".json")
+        content_path = content_path_for(path, subdir)
         rows.append(
             {
                 "id": data["id"],
@@ -107,7 +123,7 @@ def load_meta_rows(subdir):
                 "version": data["version"],
                 "status": data["status"],
                 "source_origin": data.get("source", {}).get("origin"),
-                "path": rel(content_path) if os.path.exists(content_path) else None,
+                "path": rel(content_path) if content_path else None,
                 "meta_path": rel(path),
             }
         )

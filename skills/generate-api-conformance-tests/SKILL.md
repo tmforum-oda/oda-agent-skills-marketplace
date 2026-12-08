@@ -15,7 +15,7 @@ Look up the id+version in `knowledge/index/apis.json`. A `status` other than a r
 
 ## Step 2 — Extract assertions directly from the schema
 
-Read `knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.json` (`definitions`, or `components.schemas` for OpenAPI 3-shaped files). For each resource relevant to the conformance check:
+Read the cached schema at the `path` its row in `knowledge/index/apis.json` gives: `knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.json`, or `.yaml` for the few TM Forum publishes only as YAML (e.g. `TMF760` v5.0.0); parse it as the format its extension says. Use `definitions`, or `components.schemas` for OpenAPI 3-shaped files. For each resource relevant to the conformance check:
 
 - **Required-field presence**: the schema's own `required` array, if present. Many TM Forum resources have no `required` array at all on the full resource type but do on its `_Create` variant (e.g. `Category` itself declares nothing required, `Category_Create` requires `name`) — check both, and don't report a false "no required fields" finding for the full type when the real constraint lives on the `_Create`/`_Update` variant instead.
 - **Enum-value validity**: any property with a schema `enum` list. **Not every TM Forum API schema uses JSON-schema `enum` constraints for status-like fields** — some type them as a plain `string` with the allowed values only described in prose (confirmed: `TMF620`'s `Category.lifecycleStatus` has no `enum` in the schema despite behaving like one in practice). A resource with zero real `enum` fields produces zero enum assertions — that's a correct, honest result, not a sign to search harder or invent a constraint the schema doesn't actually declare.

@@ -43,8 +43,10 @@ A `subscribedEvents` entry additionally carries a `callback` field (the inbound 
 The event must be tied to an actual resource defined in a real, cached OpenAPI schema — either this component's own `coreFunction.exposedAPIs`, or the dependent API whose event this actually is. Read the schema directly:
 
 ```
-knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.json  →  definitions / paths
+knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.{json,yaml}  →  definitions / paths
 ```
+
+Take the file from the `path` field of that API's row in `knowledge/index/apis.json` rather than building the name yourself: most cached schemas are `.json`, but the few TM Forum publishes only as YAML (e.g. `TMF685`/`TMF760` v5.0.0) are cached unmodified as `.yaml`. Parse the file as the format its extension says.
 
 Cite the exact resource name as it appears in the schema (e.g. `productOffering`, not a paraphrase). If the resource the design needs doesn't exist in any cached schema for this component's APIs, stop and say so — this skill drafts event definitions for real resources, it doesn't invent the underlying resource too (that's a schema-level gap outside this skill's remit; check `knowledge/index/gaps-backlog.md` or hand off to `propose-component-or-api-extension` if the API itself needs the new resource).
 

@@ -609,7 +609,7 @@
     "version": "v5.0.0",
     "status": "v5",
     "source_origin": "https://tmf-open-api-table-documents.s3.eu-west-1.amazonaws.com/Beta/TMF685_Resource_Pool/5.0.0/swagger/TMF685-Resource_Pool_Management-v5.0.0.oas.yaml",
-    "path": "knowledge/apis/TMF685/TMF685_v5.0.0.json",
+    "path": "knowledge/apis/TMF685/TMF685_v5.0.0.yaml",
     "meta_path": "knowledge/apis/TMF685/TMF685_v5.0.0.meta.json",
     "used_by": [
       "TMFS008"
@@ -738,7 +738,7 @@
     "version": "v5.0.0",
     "status": "v5",
     "source_origin": "https://tmf-open-api-table-documents.s3.eu-west-1.amazonaws.com/OpenApiTable/TMF760_Product_Configuration/5.0.0/swagger/TMF760-ProductConfiguration-v5.0.0.oas.yaml",
-    "path": "knowledge/apis/TMF760/TMF760_v5.0.0.json",
+    "path": "knowledge/apis/TMF760/TMF760_v5.0.0.yaml",
     "meta_path": "knowledge/apis/TMF760/TMF760_v5.0.0.meta.json",
     "used_by": [
       "TMFS003",

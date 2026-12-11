@@ -25,8 +25,12 @@ shipped in each plugin?
   skill saves `component.yaml` to a temporary folder, checks it against the
   sha256 in `component.meta.json` with `check-source.mjs`, then renders from
   that folder with `--components-dir`.
-- The plugins don't configure the server. Users connect it themselves.
-- Plugin versions are `2.0.0-mcp.1`: a plugin that needs a server is a breaking
+- Each plugin's `.mcp.json` registers the server, from `MCP_SERVERS` in
+  `tools/build_plugin.py`. It holds only the public URL: each user signs in
+  through `/mcp`, and no key or token is stored in this repo. If a user has
+  already registered the same URL, Claude Code uses theirs and ignores the
+  plugin's copy. Until they sign in, the skills stop and say how to.
+- Plugin versions are `2.0.0-mcp.N`: a plugin that needs a server is a breaking
   change.
 
 ## What the server offers (checked December 2026)
@@ -122,6 +126,6 @@ the plugins.
    200,000 limit; search and related results that return summaries rather than
    full content; and access to `knowledge/etom/` for the people who use these
    skills.
-4. **Connecting the server:** decide whether the plugins should configure it, and
-   how users log in.
+4. **A permanent address.** The plugins contain the proof-of-concept URL, so if
+   the server moves, every user needs a plugin update.
 5. **Offline use is lost.** Decide whether that matters.

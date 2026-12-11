@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tmf-knowledge-poc": {
+      "type": "http",
+      "url": "https://tmf-knowledge-poc.blackstone-f42754dc.eastus.azurecontainerapps.io/mcp"
+    }
+  }
+}

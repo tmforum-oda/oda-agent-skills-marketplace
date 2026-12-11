@@ -36,7 +36,8 @@ and [`spec/tasks-svg-diagram.md`](spec/tasks-svg-diagram.md).
 
 > **Experiment branch.** Here the skills read ODA content from the
 > `tmf-knowledge-poc` MCP server, and the `knowledge/` folder has been deleted.
-> Connect that server before using the plugins. It holds only part of the
+> Both plugins set up the server for you; see
+> [Sign in to the MCP server](#sign-in-to-the-mcp-server). It holds only part of the
 > corpus. See [`spec/spec-mcp-knowledge.md`](spec/spec-mcp-knowledge.md) for the
 > design, test results and limits.
 
@@ -93,6 +94,14 @@ against ODA) and **`tm-forum-oda-creator`** (extend and contribute to ODA itself
 Installs at user scope; restart Claude Code so it picks up the new skills.
 
 ![Installing a plugin](images/install%20plugin.png)
+
+### Sign in to the MCP server
+
+Installing either plugin also registers the `tmf-knowledge-poc` MCP server,
+which the skills read ODA content from. It needs a one-time sign-in: run `/mcp`
+in an interactive Claude Code session, pick `tmf-knowledge-poc` and authorize
+it. What you can read depends on your account. The ids and search terms a skill
+looks up are sent to that server.
 
 ### Execute a skill
 
@@ -247,8 +256,8 @@ Using these skills from another repository? Install
 [`tm-forum-oda-consumer`](dist/consumer/) and/or
 [`tm-forum-oda-creator`](dist/creator/) as Claude Code plugins from the
 marketplace — see [Using the marketplace in Claude Code](#using-the-marketplace-in-claude-code)
-above. The plugins contain no ODA content, so connect the
-`tmf-knowledge-poc` MCP server as well.
+above. The plugins contain no ODA content: they register the
+`tmf-knowledge-poc` MCP server and read it from there.
 
 **Repo maintenance** (not usable on this branch, which has no local `knowledge/`)
 

@@ -1,6 +1,6 @@
 """Reads: skills/**, tools/knowledge_access.md.
 Writes: dist/consumer/** and dist/creator/** (each a self-contained Claude
-Code plugin: a skills/ subset plus .claude-plugin/plugin.json).
+Code plugin: a skills/ subset plus .claude-plugin/plugin.json and .mcp.json).
 Track: n/a -- packaging step, not part of either refresh track. Run after
 any change to skills/ to regenerate both distributable plugin bundles in
 dist/.
@@ -11,7 +11,9 @@ oda-agent-skills-marketplace repo.
 
 The plugins carry no ODA content. Skills name their sources by knowledge/
 path and read them through the tmf-knowledge-poc MCP server, so those paths
-are shipped unchanged (spec/spec-mcp-knowledge.md). How to read them is one
+are shipped unchanged (spec/spec-mcp-knowledge.md). Each plugin's .mcp.json
+registers that server (MCP_SERVERS below), so installing the plugin is enough
+to connect it. Never put a key or token there: this repo is public. How to read them is one
 shared section, tools/knowledge_access.md, repeated in each SKILL.md because
 a skill must stand alone once installed. This script fails if any copy has
 drifted from the shared text.
@@ -186,20 +188,29 @@ SKILL_EXAMPLES = {
     ],
 }
 
+# Written to each plugin's .mcp.json. The two plugins must stay identical here:
+# Claude Code connects once when both register the same URL.
+MCP_SERVERS = {
+    "tmf-knowledge-poc": {
+        "type": "http",
+        "url": "https://tmf-knowledge-poc.blackstone-f42754dc.eastus.azurecontainerapps.io/mcp",
+    },
+}
+
 # Bump a plugin's version whenever any skill it ships changes (semver):
 # a new skill is a feature release (minor, e.g. 1.0.0 -> 1.1.0); a change
 # to an existing skill is at least a patch. A SHARED_SKILLS change bumps both.
 PLUGINS = {
     "consumer": {
         "name": "tm-forum-oda-consumer",
-        "version": "2.0.0-mcp.1",
+        "version": "2.0.0-mcp.2",
         "description": "TM Forum ODA use cases, components, and Open APIs queryable via Agent Skills that read the tmf-knowledge-poc MCP server -- for building a product against ODA.",
         "author": {"name": "Lester Thomas"},
         "skills": CONSUMER_SKILLS | SHARED_SKILLS,
     },
     "creator": {
         "name": "tm-forum-oda-creator",
-        "version": "2.0.0-mcp.1",
+        "version": "2.0.0-mcp.2",
         "description": "TM Forum ODA use cases, components, and Open APIs queryable via Agent Skills that read the tmf-knowledge-poc MCP server -- for drafting and extending ODA itself.",
         "author": {"name": "Lester Thomas"},
         "skills": CREATOR_SKILLS | SHARED_SKILLS,
@@ -316,6 +327,12 @@ def write_manifest(plugin_dir, manifest):
         f.write("\n")
 
 
+def write_mcp_config(plugin_dir):
+    with open(os.path.join(plugin_dir, ".mcp.json"), "w", encoding="utf-8") as f:
+        json.dump({"mcpServers": MCP_SERVERS}, f, indent=2)
+        f.write("\n")
+
+
 def main():
     check_classification()
     check_access_section(CONSUMER_SKILLS | CREATOR_SKILLS | SHARED_SKILLS)
@@ -336,11 +353,13 @@ def main():
             "description": spec["description"],
             "author": spec["author"],
         })
+        write_mcp_config(plugin_dir)
 
         skill_count = len(spec["skills"])
         print(f"dist/{key}/skills/: {skill_count} skill(s), {rewritten} own-skill path reference(s) rewritten to ${{CLAUDE_PLUGIN_ROOT}}")
         print(f"dist/{key}/skills/README.md: written ({skill_count} skill(s) listed)")
         print(f"dist/{key}/.claude-plugin/plugin.json: written ({spec['name']})")
+        print(f"dist/{key}/.mcp.json: written ({len(MCP_SERVERS)} MCP server(s))")
 
 
 if __name__ == "__main__":

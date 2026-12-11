@@ -1,6 +1,6 @@
 {
   "name": "tm-forum-oda-consumer",
-  "version": "2.0.0-mcp.1",
+  "version": "2.0.0-mcp.2",
   "description": "TM Forum ODA use cases, components, and Open APIs queryable via Agent Skills that read the tmf-knowledge-poc MCP server -- for building a product against ODA.",
   "author": {
     "name": "Lester Thomas"

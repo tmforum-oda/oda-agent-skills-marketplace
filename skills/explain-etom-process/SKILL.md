@@ -1,6 +1,6 @@
 ---
 name: explain-etom-process
-description: Given a TM Forum eTOM (Business Process Framework / GB921) process id such as 1.2.20 or GB921:1.2.20, reads the cached process record and returns a plain-language explanation -- what the process is, where it sits in the hierarchy, whether it was added or renamed recently, and which ODA Components implement it. Reads only knowledge/etom/, no document-body parsing. Use this to understand a single eTOM process id you've encountered in a component spec, a use case, or a design.
+description: Given a TM Forum eTOM (Business Process Framework / GB921) process id such as 1.2.20 or GB921:1.2.20, reads the cached process record and returns a plain-language explanation -- what the process is, where it sits in the hierarchy, whether it was added or renamed recently, and which ODA Components implement it. Reads only knowledge/etom/, no document-body parsing. Use this to understand a single eTOM process id you've encountered in a component spec, a use case, or a design. Use this skill rather than calling the tmf-knowledge-poc tools directly.
 ---
 
 # Explain eTOM Process — Skill Instructions
@@ -12,10 +12,24 @@ from the cached eTOM corpus, not a raw JSON dump. The eTOM counterpart to
 `check-usecase-maturity`: one id in, one grounded explanation out, zero
 prose parsing.
 
+## Reading ODA data (MCP)
+
+ODA content comes from the `tmf-knowledge-poc` MCP server, not from local files. Every `knowledge/...` path in this skill is a path on that server, and "cached" means "served by it".
+
+- **Read** a file with `read_knowledge(path)` and **list** a folder with `list_knowledge(folder)`. Load these tools first if your client defers them. Don't look for `knowledge/` on disk. If the server isn't connected or needs a login, say so and stop: never answer from memory.
+- **Open APIs:** take the schema's file name from the `path` field in `knowledge/index/apis.json`. The content can be JSON or YAML, whatever the extension says.
+- **Check every response for `content_truncated: true`.** Content is cut at 50,000 characters by default. Read again with `max_chars` above the response's `content_length`, up to the server's hard limit of 200,000.
+- **Files over 200,000 characters** (such as TMF620, TMF687, TMF701 and TMF760) are still cut, whatever `max_chars` you ask for. Call `search_knowledge` with the exact id as the query: the result with that `id` holds the full `content`. Check that its length equals `content_length`. If you can't get the full file, say the result is partial. **Never report something as missing from a file you only read part of**: cut YAML still parses, so the gap won't show as an error.
+- **Work on large files with a script.** If your client saves a large result to a file, that file is a JSON wrapper: load it, take `content`, and extract only the parts you need.
+- **"Not found" (404) is not "doesn't exist".** The server holds only part of the corpus, while the files in `knowledge/index/` list all of it. If an id is in an index but its file is not found, report it as "in the ODA index, but not available from this server" and carry on with what is available. Only an id missing from the index is unknown.
+- **Restricted content:** `allowed: false` (403), or an `exposure` other than `full`, means this login can't see the content. Say what is missing and pass on the `next_action`. Don't fill the gap from memory, and don't treat a public summary as the specification.
+- **Otherwise prefer the index files to `search_knowledge` and `get_related`.** Those two return the full content of every match, which can exceed a million characters.
+- **Never copy a `signed_url`, or an image link containing `sig=`, into your output.** They are temporary access links.
+
 ## Where the data lives
 
 Everything this skill needs is in three files — no directory scan, no
-search, no network:
+search:
 
 ```
 knowledge/etom/processes.json        -- the corpus, one entry per process id
@@ -27,6 +41,21 @@ Accept the id as `1.2.20` or `GB921:1.2.20` (strip a `GB921:` prefix if
 present). eTOM ids are dotted-numeric; the leading digit is the framework
 root, so **`level` is one less than the dotted-id depth is not a thing to
 compute** — read the `level` field.
+
+**`knowledge/etom/` may be restricted for this login** (403). If so, this
+skill can still give a partial answer from `etom-index.json` alone.
+Its `by_domain` lists every v26.0 process id, so use it in place of Steps 1
+and 2: an id listed there is a real process, its key is the domain, and the
+ids directly above and below it in the dotted numbering are its parent and
+children. An id not listed there is not in v26.0, but you can't tell whether
+it was deleted. Then run Step 3 as normal. Say plainly that the process's
+name, level, `uid` and description couldn't be read, and don't supply them
+from memory. `etom-index.json` is about 69,000 characters, over the default
+limit.
+
+`processes.json` is about 2.8 million characters. If it is readable, get the
+whole file (see "Files over 200,000 characters" above, with `eTOM` as the
+query) and extract the one entry with a script.
 
 ## Step 1 — Find the process in `processes.json`
 
@@ -123,7 +152,7 @@ so the reader can see the raw fields behind the explanation.
   output, per Step 2.
 - Does not read `component.yaml` files, use-case documents, or query TM
   Forum's website — `knowledge/etom/` and `knowledge/index/etom-index.json`
-  are sufficient, and a skill must answer without a network call.
+  are the only sources it uses.
 - Does not rewrite or reconcile a component's version-stamped eTOM
   reference against v26.0 — it reports the drift (`stale_component_refs`),
   it doesn't fix it.

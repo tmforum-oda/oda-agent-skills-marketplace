@@ -1,8 +1,0 @@
-{
-    "description": "An intent resource update example",        
-    "validFor": {
-        "endDateTime": "2024-09-12T16:40:00.000Z",
-        "startDateTime": "2023-12-12T16:40:00.000Z"
-    },    
-    "@type": "Intent"
-}

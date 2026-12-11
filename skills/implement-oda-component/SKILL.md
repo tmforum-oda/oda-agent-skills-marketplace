@@ -40,15 +40,29 @@ Template files bundled in this skill:
 
 ---
 
+## Reading ODA data (MCP)
+
+ODA content comes from the `tmf-knowledge-poc` MCP server, not from local files. Every `knowledge/...` path in this skill is a path on that server, and "cached" means "served by it".
+
+- **Read** a file with `read_knowledge(path)` and **list** a folder with `list_knowledge(folder)`. Load these tools first if your client defers them. Don't look for `knowledge/` on disk. If the server isn't connected or needs a login, say so and stop: never answer from memory.
+- **Open APIs:** take the schema's file name from the `path` field in `knowledge/index/apis.json`. The content can be JSON or YAML, whatever the extension says.
+- **Check every response for `content_truncated: true`.** Content is cut at 50,000 characters by default. Read again with `max_chars` above the response's `content_length`, up to the server's hard limit of 200,000.
+- **Files over 200,000 characters** (such as TMF620, TMF687, TMF701 and TMF760) are still cut, whatever `max_chars` you ask for. Call `search_knowledge` with the exact id as the query: the result with that `id` holds the full `content`. Check that its length equals `content_length`. If you can't get the full file, say the result is partial. **Never report something as missing from a file you only read part of**: cut YAML still parses, so the gap won't show as an error.
+- **Work on large files with a script.** If your client saves a large result to a file, that file is a JSON wrapper: load it, take `content`, and extract only the parts you need.
+- **"Not found" (404) is not "doesn't exist".** The server holds only part of the corpus, while the files in `knowledge/index/` list all of it. If an id is in an index but its file is not found, report it as "in the ODA index, but not available from this server" and carry on with what is available. Only an id missing from the index is unknown.
+- **Restricted content:** `allowed: false` (403), or an `exposure` other than `full`, means this login can't see the content. Say what is missing and pass on the `next_action`. Don't fill the gap from memory, and don't treat a public summary as the specification.
+- **Otherwise prefer the index files to `search_knowledge` and `get_related`.** Those two return the full content of every match, which can exceed a million characters.
+- **Never copy a `signed_url`, or an image link containing `sig=`, into your output.** They are temporary access links.
+
 ## Step 1 — Component Selection
 
 Ask the user which ODA Component they want to build. Read `references/component-list.md` and present the full table of ~35 components so the user can choose by code (e.g. `TMFC006`) or name (e.g. "Service Catalog Management").
 
-Once the user picks a component, **check this repo's own cache first**: `knowledge/components/{CODE}/component.yaml`. If it exists, read it directly — no network call needed. Only if it isn't cached yet, fetch the official specification YAML from the upstream source:
+Once the user picks a component, **check the MCP server first**: `knowledge/components/{CODE}/component.yaml`. Only if the server doesn't hold it, fetch the official specification YAML from the upstream source:
 ```
 https://raw.githubusercontent.com/tmforum-rand/TMForum-ODA-Ready-for-publication/v1.0.0/{CODE}-{ShortName}/Specification/{CODE}-{ShortName}.yaml
 ```
-and, once fetched, run `python tools/fetch_component.py {CODE}` to cache it properly for next time — don't leave a component this skill just fetched live uncached while every other skill in this repo reads from `knowledge/`.
+and tell the user which of the two sources was used.
 
 Parse the YAML (cached or freshly fetched — same shape either way) to understand:
 - `spec.componentMetadata` — id, name, description, functionalBlock, publicationDate
@@ -100,7 +114,7 @@ Create `source/{ComponentName}/` with this structure:
 
 Create `{apiname}Microservice/implementation/` with:
 
-**`api/swagger.yaml`** — **Check this repo's own cache first**: `knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.json`. If it exists, convert it to YAML (the cached file is JSON; this skill's Node.js server loads `swagger.yaml` specifically, never `swagger.json` — convert, don't just rename) and save it as `swagger.yaml`. Only if the API isn't cached yet, download the OpenAPI spec from the URL in the specification YAML's `specification[0].url` field directly, save it as `swagger.yaml`, and run `python tools/fetch_api.py` afterward so it's cached for next time.
+**`api/swagger.yaml`** — **Check the MCP server first**: `knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.json`. If it is there, convert its `content` to YAML with a script (it is usually JSON, sometimes already YAML; this skill's Node.js server loads `swagger.yaml` specifically, never `swagger.json` — convert, don't just rename) and save it as `swagger.yaml`. Only if the API isn't cached yet, download the OpenAPI spec from the URL in the specification YAML's `specification[0].url` field directly, and save it as `swagger.yaml`.
 - Always use YAML format. Never use JSON (`swagger.json`) — `swaggerUtils.js` reads `swagger.yaml` exclusively.
 - Always remove the `host:` field from the spec (delete the line entirely, whether it came from the cache or a fresh download). Leaving `host` undefined causes swagger-ui to use the current page's host, which is correct behaviour when the API is accessed through the ODA Canvas ingress at `localhost`. A hardcoded value such as `serverRoot` or any other placeholder will cause swagger-ui to show a wrong Base URL.
 - After obtaining the spec, add `x-swagger-router-controller` to every operation in it. Map each operation's first tag to the corresponding PascalCase controller filename (e.g. tag `productOrder` → controller `ProductOrder`). This is required because Linux's case-sensitive filesystem cannot match a lowercase tag name to a PascalCase `.js` file. Without this field, `swagger-tools` will fail at runtime with `Cannot resolve the configured swagger-router handler`. The mapping pattern is: take the tag, split on spaces (for multi-word tags), PascalCase each word, join — e.g. `events subscription` → `EventsSubscription`, `notification listeners (client side)` → `NotificationListenersClientSide`.

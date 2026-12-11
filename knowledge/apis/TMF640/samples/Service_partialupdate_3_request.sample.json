@@ -1,7 +1,0 @@
-[
-    {
-      "op":"replace",
-      "path": "/serviceCharacteristic/value?serviceCharacteristic.name=MSISDN",
-      "value": "4152758000"
-    }
-  ]

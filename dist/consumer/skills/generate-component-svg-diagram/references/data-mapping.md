@@ -13,7 +13,7 @@ Paths are relative to `spec:`. Implemented in `scripts/model.mjs`.
 | Right | `coreFunction.exposedAPIs[]` (+ same) | lollipop `──○` |
 
 - Label: `{id} {name without -api, hyphens→spaces, Title Case}` — `party-role-management-api` → `TMF669 Party Role Management`.
-- Names without hyphens (implementations: `productcatalogmanagement`) → the hyphenated name for that TMF id harvested from `knowledge/components/*/component.yaml`.
+- Names without hyphens (implementations: `productcatalogmanagement`) → the hyphenated name for that TMF id harvested from the `component.yaml` files in `--components-dir`, if any.
 - No TMF id (`metrics`, MCP) → `{Name} ({apiType})`, e.g. `Metrics (Prometheus)`.
 - Drop entries whose *name* is a template placeholder (`dependentAPI_name`); a placeholder *id* (`exposedAPI_id`) just means "no TMF id".
 - Group by function (core, management, security); de-dup by id within function and side (required = OR of duplicates); sort by TMF number, id-less last.
@@ -35,13 +35,13 @@ Entry: `Domain|ABE[|Sub_ABE or BE]|version`.
 - Some SID paths in the source look swapped (TMFC001: `Loyalty_ABE|Product_Usage_Spec_ABE`) — reproduce as-is.
 
 ## Known source quirks (reproduce, don't fix)
-- YAML vs PDF version numbers and content differ (see `knowledge/components/AGENTS.md`).
+- YAML vs PDF version numbers and content differ.
 - Management-function blocks contain template placeholders (`dependentAPI_id`) — filtered, not drawn.
 - `status` may be `Pre-production` (TMFC011) rather than `specified` — shown in `<desc>` only.
 
 ## Helm charts (reference implementations)
 `render.mjs --chart DIR` runs `helm template r1 DIR [--set …] [-f …]` and models the single `kind: Component` document.
-- Title name borrowed from `knowledge/components/{id}/{id}.md` when the chart implements a published TMFC id; subtitle "Reference implementation".
+- Title name borrowed from `{components-dir}/{id}/{id}.md`, if saved there, when the chart implements a published TMFC id; subtitle "Reference implementation".
 - `--include` defaults to management + security. The note under the box shows chart name/version and the exact `helm template` arguments.
 - No eTOM/SID in implementations → the box shows microservices; eTOM/SID omitted from the legend.
 

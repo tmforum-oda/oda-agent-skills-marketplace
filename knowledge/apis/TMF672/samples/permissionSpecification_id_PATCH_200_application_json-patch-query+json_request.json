@@ -1,7 +1,0 @@
-[
-  {
-    "op": "replace",
-    "path": "/specificationCharacteristic/characteristicValueSpecification/value?specificationCharacteristic.name=reductionPercentage",
-    "value": 5.5
-  }
-]

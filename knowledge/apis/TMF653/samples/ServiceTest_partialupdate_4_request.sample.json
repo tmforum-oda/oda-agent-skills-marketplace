@@ -1,7 +1,0 @@
-[
-  {
-    "op": "replace",
-    "path": "/relatedParty/role?relatedParty.role=testSupervisor",
-    "value": "testOperator"
-  }
-]

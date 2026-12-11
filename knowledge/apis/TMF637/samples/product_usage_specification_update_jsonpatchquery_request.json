@@ -1,7 +1,0 @@
-[
-    {
-        "op": "replace",
-        "path": "/specCharacteristic/minCardinality?name=endDateTime",
-        "value": "0"
-    }
-]

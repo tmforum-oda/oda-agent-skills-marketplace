@@ -1,6 +1,6 @@
 ---
 name: generate-test-cases-from-usecase
-description: Given a TM Forum ODA use-case id (TMFSxxx), reads its sequence-diagram section and linked component/API frontmatter, then drafts BDD-style (Gherkin) test scenarios grounded in the real component/API IDs and cached OpenAPI schemas in ${CLAUDE_PLUGIN_ROOT}/knowledge/apis/ -- never invented ones. Mirrors oda-canvas's write-bdd-feature Gherkin conventions, pointed at real use-case content instead of hand-written scenarios. Use this when asked to generate test cases, BDD scenarios, or acceptance tests for a TMFSxxx use case.
+description: Given a TM Forum ODA use-case id (TMFSxxx), reads its sequence-diagram section and linked component/API frontmatter, then drafts BDD-style (Gherkin) test scenarios grounded in the real component/API IDs and cached OpenAPI schemas in knowledge/apis/ -- never invented ones. Mirrors oda-canvas's write-bdd-feature Gherkin conventions, pointed at real use-case content instead of hand-written scenarios. Use this when asked to generate test cases, BDD scenarios, or acceptance tests for a TMFSxxx use case. Use this skill rather than calling the tmf-knowledge-poc tools directly.
 ---
 
 # Generate Test Cases from Use Case — Skill Instructions
@@ -21,6 +21,20 @@ Examples table), adapted to this repo's own id scheme — TM Forum's
 scheme, which is a different, unrelated numbering system for that repo's
 own Canvas-lifecycle test suite. Don't borrow `UC{number}` literally.
 
+## Reading ODA data (MCP)
+
+ODA content comes from the `tmf-knowledge-poc` MCP server, not from local files. Every `knowledge/...` path in this skill is a path on that server, and "cached" means "served by it".
+
+- **Read** a file with `read_knowledge(path)` and **list** a folder with `list_knowledge(folder)`. Load these tools first if your client defers them. Don't look for `knowledge/` on disk. If the server isn't connected or needs a login, say so and stop: never answer from memory.
+- **Open APIs:** take the schema's file name from the `path` field in `knowledge/index/apis.json`. The content can be JSON or YAML, whatever the extension says.
+- **Check every response for `content_truncated: true`.** Content is cut at 50,000 characters by default. Read again with `max_chars` above the response's `content_length`, up to the server's hard limit of 200,000.
+- **Files over 200,000 characters** (such as TMF620, TMF687, TMF701 and TMF760) are still cut, whatever `max_chars` you ask for. Call `search_knowledge` with the exact id as the query: the result with that `id` holds the full `content`. Check that its length equals `content_length`. If you can't get the full file, say the result is partial. **Never report something as missing from a file you only read part of**: cut YAML still parses, so the gap won't show as an error.
+- **Work on large files with a script.** If your client saves a large result to a file, that file is a JSON wrapper: load it, take `content`, and extract only the parts you need.
+- **"Not found" (404) is not "doesn't exist".** The server holds only part of the corpus, while the files in `knowledge/index/` list all of it. If an id is in an index but its file is not found, report it as "in the ODA index, but not available from this server" and carry on with what is available. Only an id missing from the index is unknown.
+- **Restricted content:** `allowed: false` (403), or an `exposure` other than `full`, means this login can't see the content. Say what is missing and pass on the `next_action`. Don't fill the gap from memory, and don't treat a public summary as the specification.
+- **Otherwise prefer the index files to `search_knowledge` and `get_related`.** Those two return the full content of every match, which can exceed a million characters.
+- **Never copy a `signed_url`, or an image link containing `sig=`, into your output.** They are temporary access links.
+
 ## Step 0 — Check maturity first
 
 Run `check-usecase-maturity` (this repo's other pilot skill) against the id
@@ -34,19 +48,18 @@ the tests you're about to hand them.
 ## Step 1 — Read the use case body, not just frontmatter
 
 ```
-${CLAUDE_PLUGIN_ROOT}/knowledge/use-cases/{ID}/{ID}.md
+knowledge/use-cases/{ID}/{ID}.md
 ```
 
 Read the `# Description` and `# Sequence diagrams` sections (heading
 wording varies slightly across documents — look for both). **Worth
-knowing up front**: the actual interaction steps usually live in embedded
-diagram images, not in text. `docx2md.py`
-extracts each document's original diagrams as real image files under
-`${CLAUDE_PLUGIN_ROOT}/knowledge/use-cases/{ID}/media/imageNN.png` (or `.jpeg`), referenced
-inline as `![](media/imageNN.png)`. Don't treat these as decorative and
-skip past them — **read every image a Sequence Diagrams section
-references** (the Read tool handles images directly) to see the actual
-actor/step flow; the surrounding prose is often only a partial gloss on
+knowing up front**: the actual interaction steps usually live in the
+diagrams, not in prose. The server inlines each diagram's PlantUML source
+(or a text description) under its figure, so one `read_knowledge` call
+returns the document and its diagrams together. Don't skip past them —
+**read the PlantUML of every figure in the Sequence Diagrams section** to
+see the actual actor/step flow, and use `get_media(id, name)` for a figure
+that has only a text description; the surrounding prose is often only a partial gloss on
 what the diagram shows, and sometimes (TMFS002, TMFS030) the only real
 step breakdown is the sequence of `## Step N: ...` subheadings each
 paired with one diagram.
@@ -106,8 +119,8 @@ Two gotchas to know before you hit them:
   all, cite it verbatim as "not yet assigned (`TMFC???` in source)," not as
   a numbered id.
 
-Also check `${CLAUDE_PLUGIN_ROOT}/knowledge/index/usecase-component-matrix.json` for the same
-id and cross-reference against `${CLAUDE_PLUGIN_ROOT}/knowledge/index/matrix-discrepancies.md`
+Also check `knowledge/index/usecase-component-matrix.json` for the same
+id and cross-reference against `knowledge/index/matrix-discrepancies.md`
 — if the use case you're drafting against is one of the flagged
 disagreements, note that in the output too (e.g. "TMFC050 appears in
 IG1228's matrix for this use case but not in the document's own
@@ -119,14 +132,14 @@ matrix-only per `matrix-discrepancies.md`").
 For each resolved API id + version, read the cached schema:
 
 ```
-${CLAUDE_PLUGIN_ROOT}/knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.json
+knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.json
 ```
 
 It's a Swagger/OpenAPI document — `paths` gives real resource paths
 (`/individual`, `/individual/{id}`) and each operation's real
 `operationId` (`listIndividual`, `createIndividual`, ...). Use these —
 not invented endpoint names — when a Gherkin step needs to reference a
-specific call. If the id's status in `${CLAUDE_PLUGIN_ROOT}/knowledge/index/apis.json` is
+specific call. If the id's status in `knowledge/index/apis.json` is
 `not_yet_specified` or `fetch_failed`, say so in the output instead of
 drafting a step against a schema that doesn't exist; a `Given`/`When`
 step can still describe the *intent* in plain language, just without
@@ -138,9 +151,9 @@ Adapted from `oda-canvas`'s `write-bdd-feature` (same shape, this repo's
 own id scheme):
 
 ```gherkin
-# Generated from ${CLAUDE_PLUGIN_ROOT}/knowledge/use-cases/{ID}/{ID}.md ({maturity} / {approval_status})
+# Generated from knowledge/use-cases/{ID}/{ID}.md ({maturity} / {approval_status})
 # Component/API ids cited below are taken from this use case's own frontmatter
-# links and/or ${CLAUDE_PLUGIN_ROOT}/knowledge/index/usecase-component-matrix.json -- see Sources.
+# links and/or knowledge/index/usecase-component-matrix.json -- see Sources.
 
 @{ID}
 @{ID}-F{feature-number}
@@ -168,7 +181,7 @@ Feature: {ID}-F{feature-number} {Feature Title}
   `write-bdd-feature`'s stated preference.
 - This repo has no `feature-definition-and-test-kit`-style directory of
   its own (that's an `oda-canvas`-specific test harness) — **don't write
-  the `.feature` file into `${CLAUDE_PLUGIN_ROOT}/knowledge/`**, which is generated,
+  the `.feature` file into `knowledge/`**, which is generated,
   regeneratable output. Return the feature file content to the caller;
   where they save it is their decision, not this skill's.
 
@@ -178,9 +191,9 @@ End every generated feature file with a citation block:
 
 ```gherkin
 # Sources:
-#   TMFC020 Digital Identity Management -- ${CLAUDE_PLUGIN_ROOT}/knowledge/use-cases/{ID}/{ID}.md links.components
-#   TMF632 Party Management v4.0.0      -- ${CLAUDE_PLUGIN_ROOT}/knowledge/apis/TMF632/TMF632_v4.0.0.json
-#   TMFC050 -- ${CLAUDE_PLUGIN_ROOT}/knowledge/index/usecase-component-matrix.json only (not in this document's own References section; see matrix-discrepancies.md)
+#   TMFC020 Digital Identity Management -- knowledge/use-cases/{ID}/{ID}.md links.components
+#   TMF632 Party Management v4.0.0      -- knowledge/apis/TMF632/TMF632_v4.0.0.json
+#   TMFC050 -- knowledge/index/usecase-component-matrix.json only (not in this document's own References section; see matrix-discrepancies.md)
 ```
 
 Every id that appears in a `Given`/`When`/`Then` step must have a matching
@@ -199,7 +212,7 @@ the scenario — go back to Step 2.
   fault resolution), not component installation, and forcing Canvas
   test-kit phrasing onto a business scenario would misrepresent what's
   being tested.
-- Does not write output files into this repository — `${CLAUDE_PLUGIN_ROOT}/knowledge/` is
+- Does not write output files into this repository — `knowledge/` is
   skills-read-only generated content; this skill's output is a
   deliverable for the caller to place wherever their own test suite
   lives.

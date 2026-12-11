@@ -11,12 +11,6 @@ const PLATFORM_APIS = JSON.parse(fs.readFileSync(
 const platformApiFor = (key, by = 'host') => PLATFORM_APIS.find((p) => (by === 'name'
   ? p.name === key : p.hosts.some((h) => h.toLowerCase() === key.toLowerCase())));
 
-// knowledge/components/ relative to this script: skills/<skill>/scripts/ → ../../../knowledge/components.
-// Holds for a clone of the repo and for an installed plugin (<plugin-root>/skills/... + <plugin-root>/knowledge/...),
-// so the default works whatever the caller's working directory is.
-export const DEFAULT_COMPONENTS_DIR = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'knowledge', 'components');
-
 const API_ID = /^TMF\d+$/;
 // Template placeholders left in published YAML (e.g. managementFunction.dependentAPIs[].id: dependentAPI_id)
 const PLACEHOLDER = /^(exposed|dependent)API_/;

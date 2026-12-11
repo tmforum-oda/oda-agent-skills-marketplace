@@ -1,6 +1,0 @@
-[
-  {
-    "op": "remove",
-    "path": "/permission/managedAssetGroup?permission.managedAssetGroup.entityType=ProductOrder"
-  }
-]

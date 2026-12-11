@@ -12,7 +12,7 @@ The skills are packaged into two plugins `tm-forum-oda-consumer` and `tm-forum-o
 
 [dist/creator/skills](dist/creator/skills)
 
-The [knowledge](knowledge) is a machine-readable knowledge base built from TM Forum's
+The knowledge base is a machine-readable knowledge base built from TM Forum's
 Open Digital Architecture (ODA) — use cases (`TMFSxxx`), ODA Components
 (`TMFCxxx`), and Open APIs (`TMFxxx`) — organized so that Agent
 Skills can query it directly, without re-parsing DOCX/PDF.
@@ -33,6 +33,12 @@ stays the primary, skill-facing lookup path either way. The bundled
 [`LesterThomas/component-svg-diagram-skill`](https://github.com/LesterThomas/component-svg-diagram-skill))
 has its own pair, [`spec/spec-svg-diagram.md`](spec/spec-svg-diagram.md)
 and [`spec/tasks-svg-diagram.md`](spec/tasks-svg-diagram.md).
+
+> **Experiment branch.** Here the skills read ODA content from the
+> `tmf-knowledge-poc` MCP server, and the `knowledge/` folder has been deleted.
+> Connect that server before using the plugins. It holds only part of the
+> corpus. See [`spec/spec-mcp-knowledge.md`](spec/spec-mcp-knowledge.md) for the
+> design, test results and limits.
 
 ## Using the marketplace 
 
@@ -106,9 +112,8 @@ them — `/tm-forum-oda-consumer:` lists every consumer skill with its descripti
 
 ```
 references/   raw downloaded input -- DOCX/PDF, unmodified, for provenance and re-conversion
-knowledge/    generated, agent-facing corpus -- what skills actually read
-skills/       Agent Skills built against knowledge/
-tools/        the conversion/fetch/index pipeline that produces knowledge/ from references/
+skills/       Agent Skills that read knowledge/ paths from the MCP server
+tools/        the plugin build, plus the conversion/fetch/index pipeline that produces knowledge/ from references/
 spec/         spec.md (design), tasks.md (build log), refresh-runbook.md (assisted-track checklist)
 ```
 
@@ -118,6 +123,8 @@ DOCX files) that a fresh clone has no other way to reproduce without a
 TM Forum login; see spec.md §10 for the full reasoning. `knowledge/` is
 regeneratable from `references/` plus the public GitHub/S3 sources —
 skills should never need to touch `references/` directly.
+
+On this branch `knowledge/` is not in the repo: these are paths on the MCP server.
 
 Within `knowledge/`:
 
@@ -131,8 +138,8 @@ knowledge/index/                              the ID registry -- see below
 Every artefact carries the same five-field envelope (`id`, `type`, `name`,
 `version`, `status`) plus provenance (`source.origin`/`retrieved`/`sha256`)
 and, for use cases, maturity/approval fields — spec.md §5.0/§5.4 explains
-why, and it's what makes `check-usecase-maturity` (below) possible without
-a network call.
+why, and it's what makes `check-usecase-maturity` (below) possible from
+one small read.
 
 ## The ID registry — `knowledge/index/`
 
@@ -153,6 +160,9 @@ Regenerate all three main index files with `python tools/build_index.py`
 input).
 
 ## Running a refresh
+
+**Not usable on this branch:** these tools read and write a local `knowledge/`
+folder. Run a refresh from `main`.
 
 TM Forum republishes on a rolling 8 week cadence. There are two
 independent tracks — see [`spec/refresh-runbook.md`](spec/refresh-runbook.md)
@@ -180,8 +190,7 @@ finding that a newly-changed use case is very likely pre-GA.
 
 ## Skills
 
-Built against `knowledge/`, read-only, no network calls needed at
-skill-run time. One exception to "instructions only":
+Read-only, and need the `tmf-knowledge-poc` MCP server at skill-run time. One exception to "instructions only":
 `generate-component-svg-diagram` bundles Node scripts (D3 + jsdom), so it
 needs Node ≥ 18 and a one-time `npm install` in its `scripts/` folder, and
 writes its SVGs into `diagrams/` in your working directory. Rendering a
@@ -227,7 +236,7 @@ why `skills/` itself stays flat).
 
 | Skill | Given | Produces |
 |---|---|---|
-| [`feedback-harvest-gaps-from-lessons-learned`](skills/feedback-harvest-gaps-from-lessons-learned/SKILL.md) | the whole corpus | capability gaps TM Forum's own authors already flagged, consolidated in [`knowledge/index/gaps-backlog.md`](knowledge/index/gaps-backlog.md) |
+| [`feedback-harvest-gaps-from-lessons-learned`](skills/feedback-harvest-gaps-from-lessons-learned/SKILL.md) | the whole corpus | capability gaps TM Forum's own authors already flagged, consolidated in a proposed `gaps-backlog.md` in your working directory |
 | [`feedback-propose-matrix-correction`](skills/feedback-propose-matrix-correction/SKILL.md) | a `matrix-discrepancies.md` entry | a specific, submittable correction for the next IG1228 revision |
 | [`draft-new-usecase-from-scenario`](skills/draft-new-usecase-from-scenario/SKILL.md) | a business scenario | a new use-case document in this corpus's own structure |
 | [`propose-component-or-api-extension`](skills/propose-component-or-api-extension/SKILL.md) | a capability gap | a draft component skeleton (real IG1242 shape) or API schema extension |
@@ -238,10 +247,10 @@ Using these skills from another repository? Install
 [`tm-forum-oda-consumer`](dist/consumer/) and/or
 [`tm-forum-oda-creator`](dist/creator/) as Claude Code plugins from the
 marketplace — see [Using the marketplace in Claude Code](#using-the-marketplace-in-claude-code)
-above. Each plugin bundles its own copy of `knowledge/`, so it works from
-any project with zero manual clone/update management.
+above. The plugins contain no ODA content, so connect the
+`tmf-knowledge-poc` MCP server as well.
 
-**Repo maintenance**
+**Repo maintenance** (not usable on this branch, which has no local `knowledge/`)
 
 Two skills write to `knowledge/` instead of just reading it, and are
 deliberately excluded from both `dist/consumer/` and `dist/creator/` — a

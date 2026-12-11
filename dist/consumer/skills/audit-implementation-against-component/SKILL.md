@@ -1,6 +1,6 @@
 ---
 name: audit-implementation-against-component
-description: Given a TMFCxxx component id and a description of an existing implementation, checks conformance at Component-boundary granularity, split explicitly the way component.yaml itself is split -- Core Function (does it expose/consume the real exposedAPIs/dependentAPIs) and Supporting Function (does it provide the managementFunction/securityFunction behaviors the spec describes) -- reported as two separate dimensions, never blended into one score. Use this to audit a component's full contract independent of any specific use case; see audit-implementation-against-usecase for flow-level auditing against one use case's narrative instead.
+description: Given a TMFCxxx component id and a description of an existing implementation, checks conformance at Component-boundary granularity, split explicitly the way component.yaml itself is split -- Core Function (does it expose/consume the real exposedAPIs/dependentAPIs) and Supporting Function (does it provide the managementFunction/securityFunction behaviors the spec describes) -- reported as two separate dimensions, never blended into one score. Use this to audit a component's full contract independent of any specific use case; see audit-implementation-against-usecase for flow-level auditing against one use case's narrative instead. Use this skill rather than calling the tmf-knowledge-poc tools directly.
 ---
 
 # Audit Implementation Against Component — Skill Instructions
@@ -9,14 +9,28 @@ description: Given a TMFCxxx component id and a description of an existing imple
 
 "Does our implementation of TMFCxxx actually honor the component's full contract?" The boundary-level counterpart to `audit-implementation-against-usecase`, which checks *flow* fidelity against one use case's narrative — this skill checks *contract* fidelity against one component's own spec, independent of which use case (if any) is driving the audit.
 
+## Reading ODA data (MCP)
+
+ODA content comes from the `tmf-knowledge-poc` MCP server, not from local files. Every `knowledge/...` path in this skill is a path on that server, and "cached" means "served by it".
+
+- **Read** a file with `read_knowledge(path)` and **list** a folder with `list_knowledge(folder)`. Load these tools first if your client defers them. Don't look for `knowledge/` on disk. If the server isn't connected or needs a login, say so and stop: never answer from memory.
+- **Open APIs:** take the schema's file name from the `path` field in `knowledge/index/apis.json`. The content can be JSON or YAML, whatever the extension says.
+- **Check every response for `content_truncated: true`.** Content is cut at 50,000 characters by default. Read again with `max_chars` above the response's `content_length`, up to the server's hard limit of 200,000.
+- **Files over 200,000 characters** (such as TMF620, TMF687, TMF701 and TMF760) are still cut, whatever `max_chars` you ask for. Call `search_knowledge` with the exact id as the query: the result with that `id` holds the full `content`. Check that its length equals `content_length`. If you can't get the full file, say the result is partial. **Never report something as missing from a file you only read part of**: cut YAML still parses, so the gap won't show as an error.
+- **Work on large files with a script.** If your client saves a large result to a file, that file is a JSON wrapper: load it, take `content`, and extract only the parts you need.
+- **"Not found" (404) is not "doesn't exist".** The server holds only part of the corpus, while the files in `knowledge/index/` list all of it. If an id is in an index but its file is not found, report it as "in the ODA index, but not available from this server" and carry on with what is available. Only an id missing from the index is unknown.
+- **Restricted content:** `allowed: false` (403), or an `exposure` other than `full`, means this login can't see the content. Say what is missing and pass on the `next_action`. Don't fill the gap from memory, and don't treat a public summary as the specification.
+- **Otherwise prefer the index files to `search_knowledge` and `get_related`.** Those two return the full content of every match, which can exceed a million characters.
+- **Never copy a `signed_url`, or an image link containing `sig=`, into your output.** They are temporary access links.
+
 ## Step 1 — Establish the real contract before looking at the implementation
 
-Look up the id in `${CLAUDE_PLUGIN_ROOT}/knowledge/index/components.json`. If the id isn't in the
+Look up the id in `knowledge/index/components.json`. If the id isn't in the
 index at all, say so plainly rather than guessing a nearby id — that's a
 different, more basic problem than the next check. A `status` of
 `not_yet_specified` means the id is real but there's no real Core Function
 contract to audit against yet — say so and stop. Otherwise read
-`${CLAUDE_PLUGIN_ROOT}/knowledge/components/{TMFCxxx}/component.yaml` directly and split it into
+`knowledge/components/{TMFCxxx}/component.yaml` directly and split it into
 the two dimensions the spec itself already draws (confirmed structurally
 consistent across every one of the 26 currently-cached components, e.g.
 `TMFC012`, `TMFC062`):
@@ -47,7 +61,7 @@ Build both checklists from the spec alone, before reading anything about the imp
 
 ## Step 2 — Audit Core Function conformance
 
-For each `exposedAPIs` entry, check whether the implementation actually exposes that API — and specifically, whether the operations it serves match the cached schema (`${CLAUDE_PLUGIN_ROOT}/knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.json`), the same way `audit-implementation-against-usecase` Step 3 checks calls against a schema. Distinguish `required: true` from `required: false` in the finding — a missing optional API is a real but lower-severity gap than a missing mandatory one, and the report must say which.
+For each `exposedAPIs` entry, check whether the implementation actually exposes that API — and specifically, whether the operations it serves match the cached schema (`knowledge/apis/{TMFxxx}/{TMFxxx}_v{version}.json`), the same way `audit-implementation-against-usecase` Step 3 checks calls against a schema. Distinguish `required: true` from `required: false` in the finding — a missing optional API is a real but lower-severity gap than a missing mandatory one, and the report must say which.
 
 For each `dependentAPIs` entry, check whether the implementation actually calls it, and whether the calls target real operations in that API's own cached schema. **`dependentAPIs` entries carry their own `required` flag too, not just `exposedAPIs`** — confirmed on `TMFC012`, where `TMF634` is `required: true` while `TMF669`/`TMF632`/`TMF673`/`TMF674`/`TMF675`/`TMF639` are all `required: false` dependents. Apply the same required-vs-optional severity distinction to a missing dependent call as to a missing exposed API — don't report every uncalled dependent at the same severity just because the field lives in a different list.
 

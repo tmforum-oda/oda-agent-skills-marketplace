@@ -1,7 +1,0 @@
-[
-  {
-    "op": "replace",
-    "path": "/characteristic/value?/characteristic/name=fidelityProgram",
-    "value": "standard"
-  }
-]

@@ -5,6 +5,8 @@ description: Given a TMFCxxx component id, processes every image in its knowledg
 
 # Process Component Media — Skill Instructions
 
+> **Not usable on this branch.** This skill edits files under `knowledge/`, which this branch removes in favour of the read-only `tmf-knowledge-poc` MCP server. See `spec/spec-mcp-knowledge.md`.
+
 ## What this skill does, and why
 
 A component specification's real diagram content sits in raw images

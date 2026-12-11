@@ -1,7 +1,0 @@
-[
-  {
-    "op": "replace",
-    "path": "/relatedParty/role?/relatedParty/partyOrPartyRole/id=2778",
-    "value": "Agreement Authority"
-  }
-]

@@ -1,7 +1,0 @@
-[
-  {
-    "op": "replace",
-    "path": "/revenueEstimate?amount.value=1200",
-    "value": "1500"
-  }
-]

@@ -1,8 +1,0 @@
-{
-    "version": "2.0", 
-    "validFor": {
-        "startDateTime": "2017-08-24T00:00:00.000Z", 
-        "endDateTime": "2025-09-23T00:00:00.000Z"
-    }, 
-    "lifecycleStatus": "Active"
-}

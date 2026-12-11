@@ -1,6 +1,6 @@
 ---
 name: feedback-harvest-gaps-from-lessons-learned
-description: Mines every TMFSxxx use case's "Lessons learned"/"Impacts identified" sections for capability gaps TM Forum's own authors have already written down -- proposed new ODA components or Open APIs that don't exist yet -- cross-checks each against the current knowledge/index/{components,apis}.json to confirm it's still genuinely missing, and consolidates cross-corroborated gaps (the same gap raised independently in multiple use cases) into one backlog entry. Use this to find what ODA is missing without re-reading the whole corpus by hand.
+description: Mines every TMFSxxx use case's "Lessons learned"/"Impacts identified" sections for capability gaps TM Forum's own authors have already written down -- proposed new ODA components or Open APIs that don't exist yet -- cross-checks each against the current knowledge/index/{components,apis}.json to confirm it's still genuinely missing, and consolidates cross-corroborated gaps (the same gap raised independently in multiple use cases) into one backlog entry. Use this to find what ODA is missing without re-reading the whole corpus by hand. Use this skill rather than calling the tmf-knowledge-poc tools directly.
 ---
 
 # Harvest Gaps from Lessons Learned — Skill Instructions
@@ -11,11 +11,27 @@ description: Mines every TMFSxxx use case's "Lessons learned"/"Impacts identifie
 
 21 of the 24 converted use cases carry both a `## Lessons learned` and `## Impacts identified` subsection under their closing `# Conclusion`, and these sections are where authors record things they noticed were missing while writing the use case — sometimes with a real JIRA/TAC ticket already open, sometimes not. This is real, already-written contributor intent sitting unindexed in `knowledge/use-cases/**`, not something to infer or guess at.
 
+## Reading ODA data (MCP)
+
+ODA content comes from the `tmf-knowledge-poc` MCP server, not from local files. Every `knowledge/...` path in this skill is a path on that server, and "cached" means "served by it".
+
+- **Read** a file with `read_knowledge(path)` and **list** a folder with `list_knowledge(folder)`. Load these tools first if your client defers them. Don't look for `knowledge/` on disk. If the server isn't connected or needs a login, say so and stop: never answer from memory.
+- **Open APIs:** take the schema's file name from the `path` field in `knowledge/index/apis.json`. The content can be JSON or YAML, whatever the extension says.
+- **Check every response for `content_truncated: true`.** Content is cut at 50,000 characters by default. Read again with `max_chars` above the response's `content_length`, up to the server's hard limit of 200,000.
+- **Files over 200,000 characters** (such as TMF620, TMF687, TMF701 and TMF760) are still cut, whatever `max_chars` you ask for. Call `search_knowledge` with the exact id as the query: the result with that `id` holds the full `content`. Check that its length equals `content_length`. If you can't get the full file, say the result is partial. **Never report something as missing from a file you only read part of**: cut YAML still parses, so the gap won't show as an error.
+- **Work on large files with a script.** If your client saves a large result to a file, that file is a JSON wrapper: load it, take `content`, and extract only the parts you need.
+- **"Not found" (404) is not "doesn't exist".** The server holds only part of the corpus, while the files in `knowledge/index/` list all of it. If an id is in an index but its file is not found, report it as "in the ODA index, but not available from this server" and carry on with what is available. Only an id missing from the index is unknown.
+- **Restricted content:** `allowed: false` (403), or an `exposure` other than `full`, means this login can't see the content. Say what is missing and pass on the `next_action`. Don't fill the gap from memory, and don't treat a public summary as the specification.
+- **Otherwise prefer the index files to `search_knowledge` and `get_related`.** Those two return the full content of every match, which can exceed a million characters.
+- **Never copy a `signed_url`, or an image link containing `sig=`, into your output.** They are temporary access links.
+
 ## Step 1 — Read the Lessons learned / Impacts identified section of every use case
 
 ```
 knowledge/use-cases/{ID}/{ID}.md
 ```
+
+The server may hold only some of the use cases: `list_knowledge("knowledge/use-cases/")` shows which. Harvest from those, and open the output with how many of the use cases in `knowledge/index/use-cases.json` were covered — a partial harvest must not read as a corpus-wide one.
 
 Find `## Lessons learned` (heading text and presence varies slightly — TMFS018 nests "Impacts identified" as a subheading *under* "Lessons learned" rather than as a sibling; TMFS009 has neither) and read through to the next `# Conclusion`-level section or `# Appendix`, whichever comes first. Don't read the whole document — this section only. If a use case has neither section (checked: only TMFS009, as of the current corpus), skip it and don't fabricate content for it.
 
@@ -41,11 +57,11 @@ Also distinguish two different kinds of "missing" — don't conflate them in the
 
 ## Step 5 — On a re-run, reconcile with the existing backlog rather than overwrite it blind
 
-`knowledge/index/gaps-backlog.md` is a persistent, hand-maintained file, not a disposable report — check whether it already exists before writing. If it does, read every entry already logged there and re-run Step 4's cross-check on each one exactly as you would a freshly-found gap: a gap open when it was last logged can resolve between runs (this has already happened once in this corpus — a reservation-component gap was later found to be resolved by a component that started exposing the needed API, and the file was corrected in place rather than left stale). Merge newly-harvested gaps in alongside what's already there; don't regenerate the file from scratch and silently drop a correction someone already made to an existing entry unless your own Step 4 check finds something that actually supersedes it.
+`knowledge/index/gaps-backlog.md` is a persistent, hand-maintained file, not a disposable report. Read every entry already logged there and re-run Step 4's cross-check on each one exactly as you would a freshly-found gap: a gap open when it was last logged can resolve between runs (this has already happened once in this corpus — a reservation-component gap was later found to be resolved by a component that started exposing the needed API, and the file was corrected in place rather than left stale). Merge newly-harvested gaps in alongside what's already there; don't regenerate the file from scratch and silently drop a correction someone already made to an existing entry unless your own Step 4 check finds something that actually supersedes it.
 
 ## Output format
 
-A consolidated backlog, one entry per genuinely distinct gap (post-corroboration), each with: a short name, every use case that raises it (not just the first one found), any JIRA/TAC ticket ids cited, its current status per the Step 4 cross-check, and which corpus stage it's at (no id assigned / id assigned but not_yet_specified). Write this to `knowledge/index/gaps-backlog.md`, in the same spirit as `knowledge/index/matrix-discrepancies.md` — a logged, dated finding, not a one-off answer to a single query, since the value here is in the corpus-wide aggregation surviving past this one run.
+A consolidated backlog, one entry per genuinely distinct gap (post-corroboration), each with: a short name, every use case that raises it (not just the first one found), any JIRA/TAC ticket ids cited, its current status per the Step 4 cross-check, and which corpus stage it's at (no id assigned / id assigned but not_yet_specified). The server is read-only, so write the updated backlog to `gaps-backlog.md` in the working directory and tell the user it is a proposed replacement for `knowledge/index/gaps-backlog.md`. Keep existing entries whose source use cases weren't available, marked as not re-checked. Write it in the same spirit as `knowledge/index/matrix-discrepancies.md` — a logged, dated finding, not a one-off answer to a single query, since the value here is in the corpus-wide aggregation surviving past this one run.
 
 ## What this skill does NOT do
 

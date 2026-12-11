@@ -1,7 +1,0 @@
-[
-  {
-    "op": "replace",
-    "path": "/relatedParty/partyOrPartyRole/name?relatedParty.role=requester",
-    "value": "Mr. N. Bene"
-  }
-]

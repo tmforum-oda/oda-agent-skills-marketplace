@@ -1,20 +1,20 @@
-"""Reads: skills/**, knowledge/**.
+"""Reads: skills/**, tools/knowledge_access.md.
 Writes: dist/consumer/** and dist/creator/** (each a self-contained Claude
-Code plugin: skills/ subset with knowledge/ and skills/{own-name}/ path
-references rewritten to ${CLAUDE_PLUGIN_ROOT}/..., a full verbatim copy of
-knowledge/, and .claude-plugin/plugin.json).
+Code plugin: a skills/ subset plus .claude-plugin/plugin.json).
 Track: n/a -- packaging step, not part of either refresh track. Run after
-any change to skills/ or knowledge/ to regenerate both distributable plugin
-bundles in dist/.
+any change to skills/ to regenerate both distributable plugin bundles in
+dist/.
 
-tools/build_plugin.py -- package skills/ + knowledge/ as two separate
-Claude Code plugins in dist/consumer/ and dist/creator/, published through
-the oda-agent-skills-marketplace repo. The user explicitly chose to bundle
-knowledge/ inside each plugin, accepting that it breaks the norm that
-plugins should be small/fast (and that knowledge/ is duplicated a third
-time, once per plugin, on top of the repo's own top-level copy), so each
-plugin has zero dependency on any project-specific clone or directory
-layout.
+tools/build_plugin.py -- package skills/ as two separate Claude Code plugins
+in dist/consumer/ and dist/creator/, published through the
+oda-agent-skills-marketplace repo.
+
+The plugins carry no ODA content. Skills name their sources by knowledge/
+path and read them through the tmf-knowledge-poc MCP server, so those paths
+are shipped unchanged (spec/spec-mcp-knowledge.md). How to read them is one
+shared section, tools/knowledge_access.md, repeated in each SKILL.md because
+a skill must stand alone once installed. This script fails if any copy has
+drifted from the shared text.
 
 Two plugins, not one, because the skill set has two distinct audiences that
 rarely overlap in a single install: consumers building a product using ODA
@@ -22,28 +22,14 @@ don't want the drafting/correction skills cluttering their skill list, and
 vice versa for people extending ODA itself. Splitting them keeps each
 plugin's skill list focused on what that audience actually invokes.
 
-The one non-mechanical step this script exists to do: skills/*/SKILL.md
-are authored with plain relative paths (knowledge/use-cases/...) so they
-work unmodified for a direct clone, where the agent's cwd contains
-knowledge/ as a sibling. A plugin installs to
-~/.claude/plugins/cache/... instead -- NOT the user's project cwd -- so a
-bare relative path would silently resolve against the wrong directory
-there. Claude Code substitutes ${CLAUDE_PLUGIN_ROOT} to the plugin's real
-install directory, but ONLY inside plugin skills, so baking that syntax
-into the canonical skills/*/SKILL.md would make it inert (literal,
-unsubstituted text) for the direct-clone case. Resolved by
-keeping one canonical source (plain paths) and mechanically rewriting
-`knowledge/` -> `${CLAUDE_PLUGIN_ROOT}/knowledge/` only in the copies
-under dist/, the same "generate the packaged form, never hand-maintain
-two versions" pattern this repo already uses for knowledge/ itself
-(generated from references/). A skill that bundles its own scripts
-(generate-component-svg-diagram) names them the same way --
-skills/{name}/scripts/... relative to the repo root -- so its own
-`skills/{name}/` prefix gets the same ${CLAUDE_PLUGIN_ROOT} rewrite.
-Only the skill's own name is rewritten, never a bare `skills/`, so prose
-mentioning other skills' folders or upstream URLs is left untouched.
-node_modules/ (from a local `npm install` of those scripts) is never
-copied into dist/.
+A skill that bundles its own scripts (generate-component-svg-diagram) names
+them relative to the repo root -- skills/{name}/scripts/... -- so that a
+direct clone works unmodified. A plugin installs to
+~/.claude/plugins/cache/... instead, so that prefix is rewritten to
+${CLAUDE_PLUGIN_ROOT}/skills/{name}/ in the copies under dist/. Only the
+skill's own name is rewritten, never a bare `skills/`, so prose mentioning
+other skills' folders or upstream URLs is left untouched. node_modules/
+(from a local `npm install` of those scripts) is never copied into dist/.
 
 Must be idempotent (spec.md principle 7): dist/ is deleted and rebuilt
 from scratch every run, so two consecutive runs with no source changes
@@ -65,10 +51,10 @@ import shutil
 
 REPO_ROOT = os.path.join(os.path.dirname(__file__), "..")
 SKILLS_SRC = os.path.join(REPO_ROOT, "skills")
-KNOWLEDGE_SRC = os.path.join(REPO_ROOT, "knowledge")
+ACCESS_SECTION = os.path.join(REPO_ROOT, "tools", "knowledge_access.md")
 DIST_DIR = os.path.join(REPO_ROOT, "dist")
 
-# Builds a product using ODA -- reads knowledge/, never writes it.
+# Builds a product using ODA -- reads ODA content, never writes it.
 CONSUMER_SKILLS = {
     "check-usecase-maturity",
     "explain-etom-process",
@@ -206,23 +192,32 @@ SKILL_EXAMPLES = {
 PLUGINS = {
     "consumer": {
         "name": "tm-forum-oda-consumer",
-        "version": "1.1.0",
-        "description": "TM Forum ODA use cases, components, and Open APIs as a provenance-tracked knowledge base, queryable via Agent Skills -- for building a product against ODA.",
+        "version": "2.0.0-mcp.1",
+        "description": "TM Forum ODA use cases, components, and Open APIs queryable via Agent Skills that read the tmf-knowledge-poc MCP server -- for building a product against ODA.",
         "author": {"name": "Lester Thomas"},
         "skills": CONSUMER_SKILLS | SHARED_SKILLS,
     },
     "creator": {
         "name": "tm-forum-oda-creator",
-        "version": "1.1.0",
-        "description": "TM Forum ODA use cases, components, and Open APIs as a provenance-tracked knowledge base, queryable via Agent Skills -- for drafting and extending ODA itself.",
+        "version": "2.0.0-mcp.1",
+        "description": "TM Forum ODA use cases, components, and Open APIs queryable via Agent Skills that read the tmf-knowledge-poc MCP server -- for drafting and extending ODA itself.",
         "author": {"name": "Lester Thomas"},
         "skills": CREATOR_SKILLS | SHARED_SKILLS,
     },
 }
 
 
-def rewrite_knowledge_paths(text):
-    return text.replace("knowledge/", "${CLAUDE_PLUGIN_ROOT}/knowledge/")
+def check_access_section(skill_names):
+    with open(ACCESS_SECTION, encoding="utf-8") as f:
+        section = f.read()
+    stale = []
+    for name in sorted(skill_names):
+        with open(os.path.join(SKILLS_SRC, name, "SKILL.md"), encoding="utf-8") as f:
+            text = f.read()
+        if "knowledge/" in text and section not in text:
+            stale.append(name)
+    if stale:
+        raise SystemExit(f"build_plugin.py: skill(s) name knowledge/ paths without the current tools/knowledge_access.md section: {stale}")
 
 
 def rewrite_own_skill_paths(text, skill_name):
@@ -261,7 +256,7 @@ def copy_skills(plugin_dir, skill_names):
             skill_name = os.path.basename(root)
             with open(path, encoding="utf-8") as f:
                 text = f.read()
-            new_text = rewrite_own_skill_paths(rewrite_knowledge_paths(text), skill_name)
+            new_text = rewrite_own_skill_paths(text, skill_name)
             with open(path, "w", encoding="utf-8") as f:
                 f.write(new_text)
             rewritten += new_text.count("${CLAUDE_PLUGIN_ROOT}/")
@@ -313,10 +308,6 @@ def write_skills_readme(plugin_dir, spec, skill_names):
         f.write("\n".join(lines).rstrip("\n") + "\n")
 
 
-def copy_knowledge(plugin_dir):
-    shutil.copytree(KNOWLEDGE_SRC, os.path.join(plugin_dir, "knowledge"))
-
-
 def write_manifest(plugin_dir, manifest):
     manifest_dir = os.path.join(plugin_dir, ".claude-plugin")
     os.makedirs(manifest_dir, exist_ok=True)
@@ -327,6 +318,7 @@ def write_manifest(plugin_dir, manifest):
 
 def main():
     check_classification()
+    check_access_section(CONSUMER_SKILLS | CREATOR_SKILLS | SHARED_SKILLS)
 
     if os.path.exists(DIST_DIR):
         shutil.rmtree(DIST_DIR)
@@ -338,7 +330,6 @@ def main():
 
         rewritten = copy_skills(plugin_dir, spec["skills"])
         write_skills_readme(plugin_dir, spec, spec["skills"])
-        copy_knowledge(plugin_dir)
         write_manifest(plugin_dir, {
             "name": spec["name"],
             "version": spec["version"],
@@ -347,9 +338,8 @@ def main():
         })
 
         skill_count = len(spec["skills"])
-        print(f"dist/{key}/skills/: {skill_count} skill(s), {rewritten} knowledge/ or own-skill path reference(s) rewritten to ${{CLAUDE_PLUGIN_ROOT}}")
+        print(f"dist/{key}/skills/: {skill_count} skill(s), {rewritten} own-skill path reference(s) rewritten to ${{CLAUDE_PLUGIN_ROOT}}")
         print(f"dist/{key}/skills/README.md: written ({skill_count} skill(s) listed)")
-        print(f"dist/{key}/knowledge/: copied from {KNOWLEDGE_SRC}")
         print(f"dist/{key}/.claude-plugin/plugin.json: written ({spec['name']})")
 
 

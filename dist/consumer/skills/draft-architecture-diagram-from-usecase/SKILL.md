@@ -1,6 +1,6 @@
 ---
 name: draft-architecture-diagram-from-usecase
-description: Given a TMFSxxx use-case id, reads its PlantUML/sequence-diagram sources and linked component/API frontmatter, and emits a component overview diagram plus one Mermaid sequence diagram per step as a design-doc-ready artifact, citing only real component/API ids. Use this when asked for an architecture diagram, sequence diagram, class diagram, or component interaction diagram for a use case.
+description: Given a TMFSxxx use-case id, reads its PlantUML/sequence-diagram sources and linked component/API frontmatter, and emits a component overview diagram plus one Mermaid sequence diagram per step as a design-doc-ready artifact, citing only real component/API ids. Use this when asked for an architecture diagram, sequence diagram, class diagram, or component interaction diagram for a use case. Use this skill rather than calling the tmf-knowledge-poc tools directly.
 ---
 
 # Draft Architecture Diagram from Use Case — Skill Instructions
@@ -12,6 +12,20 @@ A set of Mermaid diagrams (`sequenceDiagram` for interaction flow, plus a
 sequence-diagram content and frontmatter links — not a generic diagram
 inferred from the use case's name or summary.
 
+## Reading ODA data (MCP)
+
+ODA content comes from the `tmf-knowledge-poc` MCP server, not from local files. Every `knowledge/...` path in this skill is a path on that server, and "cached" means "served by it".
+
+- **Read** a file with `read_knowledge(path)` and **list** a folder with `list_knowledge(folder)`. Load these tools first if your client defers them. Don't look for `knowledge/` on disk. If the server isn't connected or needs a login, say so and stop: never answer from memory.
+- **Open APIs:** take the schema's file name from the `path` field in `knowledge/index/apis.json`. The content can be JSON or YAML, whatever the extension says.
+- **Check every response for `content_truncated: true`.** Content is cut at 50,000 characters by default. Read again with `max_chars` above the response's `content_length`, up to the server's hard limit of 200,000.
+- **Files over 200,000 characters** (such as TMF620, TMF687, TMF701 and TMF760) are still cut, whatever `max_chars` you ask for. Call `search_knowledge` with the exact id as the query: the result with that `id` holds the full `content`. Check that its length equals `content_length`. If you can't get the full file, say the result is partial. **Never report something as missing from a file you only read part of**: cut YAML still parses, so the gap won't show as an error.
+- **Work on large files with a script.** If your client saves a large result to a file, that file is a JSON wrapper: load it, take `content`, and extract only the parts you need.
+- **"Not found" (404) is not "doesn't exist".** The server holds only part of the corpus, while the files in `knowledge/index/` list all of it. If an id is in an index but its file is not found, report it as "in the ODA index, but not available from this server" and carry on with what is available. Only an id missing from the index is unknown.
+- **Restricted content:** `allowed: false` (403), or an `exposure` other than `full`, means this login can't see the content. Say what is missing and pass on the `next_action`. Don't fill the gap from memory, and don't treat a public summary as the specification.
+- **Otherwise prefer the index files to `search_knowledge` and `get_related`.** Those two return the full content of every match, which can exceed a million characters.
+- **Never copy a `signed_url`, or an image link containing `sig=`, into your output.** They are temporary access links.
+
 ## Step 1 — Check maturity first
 
 Run `check-usecase-maturity` against the id and include its verdict in
@@ -21,19 +35,18 @@ caveat — the flow it depicts may still change.
 ## Step 2 — Prefer the PlantUML sources over the images
 
 ```
-${CLAUDE_PLUGIN_ROOT}/knowledge/use-cases/{ID}/{ID}.md
-${CLAUDE_PLUGIN_ROOT}/knowledge/use-cases/{ID}/media/*.puml
+knowledge/use-cases/{ID}/{ID}.md
+knowledge/use-cases/{ID}/media/*.puml
 ```
 
-Find the `# Sequence diagrams` section. Each image reference is usually
-followed by a `*([PlantUML source](media/xxx.puml))*` link — **read the
-`.puml` file, not the `.png`**. The PlantUML source gives the exact
+Find the `# Sequence diagrams` section. The server inlines each diagram's
+PlantUML source in the document, in a ```` ```plantuml ```` block under its
+figure — **use that source, not the image**. One `read_knowledge` call on
+the use case normally returns every diagram. The PlantUML source gives the exact
 participants, aliases, step numbers, API names and `box`/`group`/`alt`
 structure as text, so the redraw is a faithful transcription rather than
-an interpretation of pixels. Fall back to reading the `.png` (the Read
-tool handles images directly) only where a diagram has no `.puml`
-companion, and to the `*.text-description.md` sidecar files where neither
-is usable.
+an interpretation of pixels. Where a figure has only an inlined text
+description, use `get_media(id, name)` to see the image itself.
 
 Document shapes vary: some use cases narrate each step with its own
 diagram under a `## Step N: ...` subheading, others have one diagram
@@ -139,7 +152,7 @@ diagram → one sequence diagram per step → "Sources and caveats".
 
 Keep participant names exactly matching the real ids from Step 3 — a
 reader should be able to cross-reference every box in every diagram back
-to `${CLAUDE_PLUGIN_ROOT}/knowledge/index/components.json` or `apis.json` directly.
+to `knowledge/index/components.json` or `apis.json` directly.
 
 The "Sources and caveats" section lists which `.puml` files and
 frontmatter fields each diagram came from, which actors are not backed by

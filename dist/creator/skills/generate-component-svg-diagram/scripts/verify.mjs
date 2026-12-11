@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Check rendered SVGs against the YAML-derived model: element counts and API ids per side.
-// Usage: node verify.mjs [--components-dir knowledge/components] [--diagrams-dir diagrams] [TMFCxxx ...]
+// Usage: node verify.mjs [--components-dir DIR (required unless --chart)] [--diagrams-dir diagrams] [TMFCxxx ...]
 //        node verify.mjs --chart <dir> [--svg diagrams/reference/<chart>-architecture.svg] [--set k=v]... [--strict]
 // Chart mode runs two passes: the SVG against the model it was drawn from, then an independent
 // audit (audit-chart.mjs) that re-derives expected links from the raw helm output. Audit warnings
@@ -8,12 +8,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
-import { loadComponent, loadChart, helmTemplate, listComponentIds, DEFAULT_COMPONENTS_DIR } from './model.mjs';
+import { loadComponent, loadChart, helmTemplate, listComponentIds } from './model.mjs';
 import { auditChart } from './audit-chart.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : d; };
-const componentsDir = opt('--components-dir', DEFAULT_COMPONENTS_DIR);
+const componentsDir = opt('--components-dir', null);
 const diagramsDir = opt('--diagrams-dir', 'diagrams');
 const chartDir = opt('--chart', null);
 const svgPath = opt('--svg', null);
@@ -21,6 +21,7 @@ const sets = [];
 for (let s; (s = opt('--set', null)); ) sets.push(s);
 const strict = args.includes('--strict') && !!args.splice(args.indexOf('--strict'), 1);
 if (chartDir) process.exit(verifyChart());
+if (!componentsDir) { console.error('--components-dir DIR is required (see SKILL.md step 2)'); process.exit(2); }
 const ids = args.length ? args : listComponentIds(componentsDir);
 
 // Chart mode: APIs per function, microservices and every link drawn, against `helm template`.

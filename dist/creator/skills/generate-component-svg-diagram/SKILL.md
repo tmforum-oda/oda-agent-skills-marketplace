@@ -1,13 +1,13 @@
 ---
 name: generate-component-svg-diagram
-description: Generate SVG architecture diagrams for TM Forum ODA Components (TMFCxxx) from their cached component.yaml — or from a component's Helm chart / reference implementation, compiled with helm template — rendered with D3 — a component box with its eTOM business activities and SID data entities, dependent APIs as sockets on the left and exposed APIs as lollipops on the right, plus a legend. Use this whenever the user asks for an architecture diagram, component diagram, API diagram, "exposed and dependent APIs" picture, or an SVG/vector version of a component's architecture PNG for any TMFC component or ODA component Helm chart (e.g. "draw TMFC001", "diagram for Product Catalog Management", "regenerate all component diagrams", "diagram the ProductCatalog reference implementation", "show which APIs TMFC007 depends on as a picture") — even if they don't say "SVG" or "D3".
+description: Generate SVG architecture diagrams for TM Forum ODA Components (TMFCxxx) from their cached component.yaml — or from a component's Helm chart / reference implementation, compiled with helm template — rendered with D3 — a component box with its eTOM business activities and SID data entities, dependent APIs as sockets on the left and exposed APIs as lollipops on the right, plus a legend. Use this whenever the user asks for an architecture diagram, component diagram, API diagram, "exposed and dependent APIs" picture, or an SVG/vector version of a component's architecture PNG for any TMFC component or ODA component Helm chart (e.g. "draw TMFC001", "diagram for Product Catalog Management", "regenerate all component diagrams", "diagram the ProductCatalog reference implementation", "show which APIs TMFC007 depends on as a picture") — even if they don't say "SVG" or "D3". Use this skill rather than calling the tmf-knowledge-poc tools directly.
 ---
 
 # Generate Component SVG Diagram — Skill Instructions
 
-Turns `${CLAUDE_PLUGIN_ROOT}/knowledge/components/{TMFCxxx}/component.yaml` into a standalone,
+Turns `knowledge/components/{TMFCxxx}/component.yaml` into a standalone,
 deterministic SVG in the style of the ODA Component Specification PDFs
-(`${CLAUDE_PLUGIN_ROOT}/knowledge/components/TMFC001/media/product-catalog-management-architecture.png`
+(`knowledge/components/TMFC001/media/product-catalog-management-architecture.png`
 is the style reference).
 
 The rendering is done by bundled Node scripts, so don't hand-write SVG or
@@ -15,9 +15,10 @@ re-implement the layout — run the scripts, then check the result. Hand-built
 diagrams drift from the YAML and from each other; the script keeps every
 component consistent and re-runnable.
 
-The scripts read `${CLAUDE_PLUGIN_ROOT}/knowledge/components/` by default wherever they are run
-from, and write into `diagrams/` under the **current working directory** (the
-user's project) — so run them from the directory the user wants the output in.
+The scripts can't call the MCP server, so first save the component's YAML to a
+temporary folder (step 2) and pass that folder with `--components-dir`. They
+write into `diagrams/` under the **current working directory** (the user's
+project) — so run them from the directory the user wants the output in.
 
 ## Workflow
 
@@ -26,10 +27,22 @@ user's project) — so run them from the directory the user wants the output in.
    ```bash
    (cd ${CLAUDE_PLUGIN_ROOT}/skills/generate-component-svg-diagram/scripts && npm install)
    ```
-2. **Render**:
+2. **Save the spec** (published components; a Helm chart needs no spec). Read
+   `knowledge/components/TMFC001/component.yaml` and write its `content`,
+   unchanged, to `{tmp}/components/TMFC001/component.yaml`, where `{tmp}` is a
+   temporary folder outside the project. Then read
+   `knowledge/components/TMFC001/component.meta.json` and check the copy is
+   exact against its `source.sha256`:
    ```bash
-   node ${CLAUDE_PLUGIN_ROOT}/skills/generate-component-svg-diagram/scripts/render.mjs TMFC001
-   node ${CLAUDE_PLUGIN_ROOT}/skills/generate-component-svg-diagram/scripts/render.mjs all
+   node ${CLAUDE_PLUGIN_ROOT}/skills/generate-component-svg-diagram/scripts/check-source.mjs {tmp}/components/TMFC001/component.yaml <sha256>
+   ```
+   Don't render from a copy that fails this check: rewrite the file. For "all
+   components", repeat for each one `list_knowledge("knowledge/components/")`
+   shows, and tell the user which indexed components weren't available.
+3. **Render**:
+   ```bash
+   node ${CLAUDE_PLUGIN_ROOT}/skills/generate-component-svg-diagram/scripts/render.mjs TMFC001 --components-dir {tmp}/components
+   node ${CLAUDE_PLUGIN_ROOT}/skills/generate-component-svg-diagram/scripts/render.mjs all --components-dir {tmp}/components
    ```
    Output goes to `diagrams/{id}-architecture.svg`. The script prints the
    counts it drew (dependent / exposed / eTOM / SID) — mention these to the user.
@@ -46,9 +59,9 @@ user's project) — so run them from the directory the user wants the output in.
    Read `values.yaml` and the component template for `if .Values…` switches,
    tell the user which optional APIs exist, and render a variant with
    `--set key=value` (repeatable) or `--values file.yaml` when that's useful.
-3. **Verify** the SVG matches the YAML (published components):
+4. **Verify** the SVG matches the YAML (published components):
    ```bash
-   node ${CLAUDE_PLUGIN_ROOT}/skills/generate-component-svg-diagram/scripts/verify.mjs TMFC001     # or no ids = all
+   node ${CLAUDE_PLUGIN_ROOT}/skills/generate-component-svg-diagram/scripts/verify.mjs TMFC001 --components-dir {tmp}/components     # or no ids = all
    node ${CLAUDE_PLUGIN_ROOT}/skills/generate-component-svg-diagram/scripts/verify.mjs --chart <dir> [--svg file] [--set k=v] [--strict]   # charts
    ```
    For charts this runs two passes. The first checks the SVG against the model it
@@ -60,19 +73,33 @@ user's project) — so run them from the directory the user wants the output in.
    `WARN` lines and tell the user about any gap rather than hiding it; `info`
    lines (e.g. init jobs with no lines) are usually expected. `--strict` makes
    warnings fail the run.
-4. **Look at it** when a browser is available (open the `.svg` directly; for
+5. **Look at it** when a browser is available (open the `.svg` directly; for
    many diagrams build `diagrams/index.html` with
    `node ${CLAUDE_PLUGIN_ROOT}/skills/generate-component-svg-diagram/scripts/gallery.mjs`). Check that labels don't
    collide and nothing spills outside the box.
+
+## Reading ODA data (MCP)
+
+ODA content comes from the `tmf-knowledge-poc` MCP server, not from local files. Every `knowledge/...` path in this skill is a path on that server, and "cached" means "served by it".
+
+- **Read** a file with `read_knowledge(path)` and **list** a folder with `list_knowledge(folder)`. Load these tools first if your client defers them. Don't look for `knowledge/` on disk. If the server isn't connected or needs a login, say so and stop: never answer from memory.
+- **Open APIs:** take the schema's file name from the `path` field in `knowledge/index/apis.json`. The content can be JSON or YAML, whatever the extension says.
+- **Check every response for `content_truncated: true`.** Content is cut at 50,000 characters by default. Read again with `max_chars` above the response's `content_length`, up to the server's hard limit of 200,000.
+- **Files over 200,000 characters** (such as TMF620, TMF687, TMF701 and TMF760) are still cut, whatever `max_chars` you ask for. Call `search_knowledge` with the exact id as the query: the result with that `id` holds the full `content`. Check that its length equals `content_length`. If you can't get the full file, say the result is partial. **Never report something as missing from a file you only read part of**: cut YAML still parses, so the gap won't show as an error.
+- **Work on large files with a script.** If your client saves a large result to a file, that file is a JSON wrapper: load it, take `content`, and extract only the parts you need.
+- **"Not found" (404) is not "doesn't exist".** The server holds only part of the corpus, while the files in `knowledge/index/` list all of it. If an id is in an index but its file is not found, report it as "in the ODA index, but not available from this server" and carry on with what is available. Only an id missing from the index is unknown.
+- **Restricted content:** `allowed: false` (403), or an `exposure` other than `full`, means this login can't see the content. Say what is missing and pass on the `next_action`. Don't fill the gap from memory, and don't treat a public summary as the specification.
+- **Otherwise prefer the index files to `search_knowledge` and `get_related`.** Those two return the full content of every match, which can exceed a million characters.
+- **Never copy a `signed_url`, or an image link containing `sig=`, into your output.** They are temporary access links.
 
 ## Options (`render.mjs`)
 
 | Option | Default | Use when |
 | --- | --- | --- |
-| `--out PATH` | `diagrams/` | user wants a different file or folder. Never write into `${CLAUDE_PLUGIN_ROOT}/knowledge/` — it is the read-only source corpus. |
+| `--out PATH` | `diagrams/` | user wants a different file or folder. |
 | `--include security,management` | core only | user wants security/management-function APIs too (e.g. TMF669 on the security side). Placeholder ids like `exposedAPI_id` are always dropped. |
 | `--etom-levels all` | `2` | user wants L3/L4 activities listed individually instead of rolled up under their L2. |
-| `--components-dir DIR` | `${CLAUDE_PLUGIN_ROOT}/knowledge/components` | components live elsewhere. Also used to borrow readable API names and the component title for charts. |
+| `--components-dir DIR` | none | required for a published component (step 2). Optional for a chart: if you save the published component there too, its readable API names and title are borrowed for the labels. |
 | `--chart DIR` | — | render a Helm chart instead of a published component. |
 | `--set k=v`, `--values F`, `--release R` | chart defaults, `r1` | passed to `helm template`. |
 
@@ -86,7 +113,7 @@ default is core only, matching the PDF diagrams.
 Content always comes from `component.yaml`; the PNG/.puml in `media/` are only
 a style reference. They often disagree (TMFC001's YAML has L2 eTOMs 1.1.19 and
 1.2.8 that the PNG omits) because TM Forum publishes the YAML and PDF on
-separate schedules — `${CLAUDE_PLUGIN_ROOT}/knowledge/components/AGENTS.md` forbids reconciling them. So draw
+separate schedules, and this corpus deliberately doesn't reconcile them. So draw
 the YAML and, if the user compares against the PNG, explain the difference
 rather than "fixing" it.
 

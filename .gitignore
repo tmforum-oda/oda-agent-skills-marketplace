@@ -1,3 +1,5 @@
+# Experiment branch: knowledge/ is deleted here, see spec/spec-mcp-knowledge.md.
+# On main:
 # references/ and knowledge/ ARE committed — see spec/spec.md §10 for the decision
 # (regenerating knowledge/ from a fresh clone shouldn't require re-authenticating
 # to a member-gated TM Forum session just to get raw/ back).

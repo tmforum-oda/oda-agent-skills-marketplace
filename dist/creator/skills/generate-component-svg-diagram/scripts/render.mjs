@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // CLI:
-//   node render.mjs <TMFCxxx|all> [--components-dir DIR (default: the bundled knowledge/components)] [--out PATH] [--include security,management] [--etom-levels 2|all]
+//   node render.mjs <TMFCxxx|all> --components-dir DIR [--out PATH] [--include security,management] [--etom-levels 2|all]
 //   node render.mjs --chart <helm-chart-dir> [--release r1] [--set k=v]... [--values f.yaml]... [--include ...] [--out PATH]
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadComponent, loadChart, listComponentIds, DEFAULT_COMPONENTS_DIR } from './model.mjs';
+import { loadComponent, loadChart, listComponentIds } from './model.mjs';
 import { renderSvg } from './layout.mjs';
 
 function parseArgs(argv) {
-  const opts = { target: null, componentsDir: DEFAULT_COMPONENTS_DIR, out: null, include: null, etomLevels: '2',
+  const opts = { target: null, componentsDir: null, out: null, include: null, etomLevels: '2',
     chart: null, release: 'r1', set: [], values: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -28,7 +28,7 @@ function parseArgs(argv) {
 }
 
 const usage = `Usage:
-  node render.mjs <TMFCxxx|all> [--components-dir knowledge/components] [--out diagrams/X.svg|dir] [--include security,management] [--etom-levels 2|all]
+  node render.mjs <TMFCxxx|all> --components-dir DIR [--out diagrams/X.svg|dir] [--include security,management] [--etom-levels 2|all]
   node render.mjs --chart <helm-chart-dir> [--release r1] [--set key=value]... [--values file.yaml]... [--include none|security,management] [--out file.svg|dir]`;
 
 const summary = (m) =>
@@ -62,6 +62,7 @@ function main() {
     renderChart(opts);
     return;
   }
+  if (!opts.componentsDir) throw new Error('--components-dir DIR is required: save the component.yaml from the MCP server there first (see SKILL.md step 2)');
   if (!fs.existsSync(opts.componentsDir)) throw new Error(`Components dir not found: ${opts.componentsDir}`);
   const include = opts.include ?? [];
 

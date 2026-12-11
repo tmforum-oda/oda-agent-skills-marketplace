@@ -1,6 +1,6 @@
 ---
 name: draft-new-usecase-from-scenario
-description: Given a business scenario description, drafts a new TMFSxxx-shaped use-case document matching this corpus's own observed structure, citing real existing component/API ids wherever the scenario matches existing ODA capability and flagging genuine gaps rather than inventing plausible-sounding new ids. Use this when a requirement doesn't match any existing use case or known gap closely enough to just reuse.
+description: Given a business scenario description, drafts a new TMFSxxx-shaped use-case document matching this corpus's own observed structure, citing real existing component/API ids wherever the scenario matches existing ODA capability and flagging genuine gaps rather than inventing plausible-sounding new ids. Use this when a requirement doesn't match any existing use case or known gap closely enough to just reuse. Use this skill rather than calling the tmf-knowledge-poc tools directly.
 ---
 
 # Draft New Use Case from Scenario — Skill Instructions
@@ -10,9 +10,23 @@ description: Given a business scenario description, drafts a new TMFSxxx-shaped 
 Run `recommend-oda-components-for-requirement` against the scenario
 first. Only draft a new use case if that skill reports no close match
 and the scenario also doesn't match an entry in
-`${CLAUDE_PLUGIN_ROOT}/knowledge/index/gaps-backlog.md` — if it does match a known gap, the
+`knowledge/index/gaps-backlog.md` — if it does match a known gap, the
 right next step is `propose-component-or-api-extension` against that
 gap, not a brand-new use case document.
+
+## Reading ODA data (MCP)
+
+ODA content comes from the `tmf-knowledge-poc` MCP server, not from local files. Every `knowledge/...` path in this skill is a path on that server, and "cached" means "served by it".
+
+- **Read** a file with `read_knowledge(path)` and **list** a folder with `list_knowledge(folder)`. Load these tools first if your client defers them. Don't look for `knowledge/` on disk. If the server isn't connected or needs a login, say so and stop: never answer from memory.
+- **Open APIs:** take the schema's file name from the `path` field in `knowledge/index/apis.json`. The content can be JSON or YAML, whatever the extension says.
+- **Check every response for `content_truncated: true`.** Content is cut at 50,000 characters by default. Read again with `max_chars` above the response's `content_length`, up to the server's hard limit of 200,000.
+- **Files over 200,000 characters** (such as TMF620, TMF687, TMF701 and TMF760) are still cut, whatever `max_chars` you ask for. Call `search_knowledge` with the exact id as the query: the result with that `id` holds the full `content`. Check that its length equals `content_length`. If you can't get the full file, say the result is partial. **Never report something as missing from a file you only read part of**: cut YAML still parses, so the gap won't show as an error.
+- **Work on large files with a script.** If your client saves a large result to a file, that file is a JSON wrapper: load it, take `content`, and extract only the parts you need.
+- **"Not found" (404) is not "doesn't exist".** The server holds only part of the corpus, while the files in `knowledge/index/` list all of it. If an id is in an index but its file is not found, report it as "in the ODA index, but not available from this server" and carry on with what is available. Only an id missing from the index is unknown.
+- **Restricted content:** `allowed: false` (403), or an `exposure` other than `full`, means this login can't see the content. Say what is missing and pass on the `next_action`. Don't fill the gap from memory, and don't treat a public summary as the specification.
+- **Otherwise prefer the index files to `search_knowledge` and `get_related`.** Those two return the full content of every match, which can exceed a million characters.
+- **Never copy a `signed_url`, or an image link containing `sig=`, into your output.** They are temporary access links.
 
 ## Step 1 — Structure the draft against the corpus's own observed shape
 
@@ -43,11 +57,11 @@ this corpus navigate it without relearning a new shape.
 ## Step 2 — Cite real ids wherever the scenario touches existing capability
 
 For every component/API the draft scenario would plausibly use, check
-`${CLAUDE_PLUGIN_ROOT}/knowledge/index/{components,apis}.json` first. If a real match exists,
+`knowledge/index/{components,apis}.json` first. If a real match exists,
 cite it by id and name — don't invent a new id for something that
 already exists. Building this draft is exactly the situation
 `generate-test-cases-from-usecase`'s citation discipline exists for: an
-id that doesn't trace back to something real in `${CLAUDE_PLUGIN_ROOT}/knowledge/` doesn't
+id that doesn't trace back to something real in `knowledge/` doesn't
 belong in the draft.
 
 ## Step 3 — Flag genuine gaps using the corpus's own convention, don't assign new ids
@@ -55,7 +69,7 @@ belong in the draft.
 Where the scenario needs a capability that genuinely doesn't exist yet,
 mark it the same way TM Forum's own authors already do in this corpus —
 literal `TMFCxxx`/`TMFxxx` placeholder text (no real digits), not a
-guessed next-available number. Check `${CLAUDE_PLUGIN_ROOT}/knowledge/index/gaps-backlog.md`
+guessed next-available number. Check `knowledge/index/gaps-backlog.md`
 first — the gap the scenario needs might already be identified and
 tracked there (cite the existing gap-backlog entry instead of writing a
 fresh, uncorrelated placeholder), or it might be genuinely new (mark it
@@ -72,7 +86,7 @@ real. Leave them as `TODO`, the same convention `docx2md.py` uses before
 or a maturity level for a document that hasn't been through TM Forum's
 own review process at all yet. `id` should be left as `TMFSxxx-DRAFT` (no
 real number) until TM Forum actually assigns one — this repo's own id
-registry (`${CLAUDE_PLUGIN_ROOT}/knowledge/index/usecase-list.json`) is the authority on real
+registry (`knowledge/index/usecase-list.json`) is the authority on real
 ids, not this skill.
 
 ## Output format

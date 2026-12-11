@@ -1,7 +1,0 @@
-[
-    {
-    "op": "replace",
-    "path": "/relatedParty/role?partyOrPartyRole.name='Gustave Flaubert'",
-    "value": "Owner"
-    }
-   ]   

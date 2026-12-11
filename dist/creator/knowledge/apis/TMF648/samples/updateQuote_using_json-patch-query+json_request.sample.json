@@ -1,7 +1,0 @@
-[
-  {
-    "op": "replace",
-    "path": "/quoteItem/quantity?id=2",
-    "value": 12
-  }
-]

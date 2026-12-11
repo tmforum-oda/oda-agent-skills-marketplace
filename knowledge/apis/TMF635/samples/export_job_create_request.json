@@ -1,7 +1,0 @@
-{
-  "@type": "ExportJob",
-  "path": "/productUsage",
-  "query": "status=validated,rated,notRated,superseded&creationDate.gte=2023-09-10T00:00:00Z&creationDate.lt=2023-10-10T00:00:00Z",
-	"contentType": "application/gzip",
-	"url": "sftp://sftp.mycsp.com/productUsageManagement/fzohfozg567gs5fg7dg3.gzip"
-}

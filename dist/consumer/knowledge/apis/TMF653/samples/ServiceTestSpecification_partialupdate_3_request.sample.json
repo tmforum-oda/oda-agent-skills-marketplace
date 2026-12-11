@@ -1,7 +1,0 @@
-[
-  {
-    "op": "replace",
-    "path": "/version",
-    "value": "1.1"
-  }
-]
